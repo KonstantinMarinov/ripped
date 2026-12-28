@@ -19,7 +19,7 @@ interface ChangeLogRelease {
   changes: string[];
 }
 
-type TrendRange = '1m' | '6m' | '1y' | 'all';
+type TrendRange = '1m' | '6m' | '1y' | 'custom';
 
 interface TrendWeek {
   key: number;
@@ -60,9 +60,18 @@ export class Home implements OnInit {
     { value: '1m', label: 'Last month' },
     { value: '6m', label: '6 months' },
     { value: '1y', label: '1 year' },
-    { value: 'all', label: 'All-time' },
+    { value: 'custom', label: 'Custom' },
   ];
   readonly selectedTrendRange = signal<TrendRange>('1m');
+  readonly customTrendStart = signal(this.dateInputValue(this.monthsAgo(new Date(), 1)));
+  readonly customTrendEnd = signal(this.today());
+  readonly customTrendRangeError = computed(() => {
+    if (this.selectedTrendRange() !== 'custom') return '';
+    const start = this.parseDateInput(this.customTrendStart());
+    const end = this.parseDateInput(this.customTrendEnd());
+    if (!start || !end || start > end) return 'Choose a valid date range.';
+    return '';
+  });
   readonly selectedWorkout = computed(() => {
     const workoutId = this.selectedWorkoutId();
     if (workoutId === 'freeform') {
@@ -72,6 +81,36 @@ export class Home implements OnInit {
     return workout ? { ...workout, exercises: this.activeExercises() } : undefined;
   });
   readonly changeLog: ChangeLogRelease[] = [
+    {
+      version: '1.2.10',
+      date: 'December 28, 2026',
+      changes: ['Matched Import data typography exactly to the Export data and Change Log buttons.'],
+    },
+    {
+      version: '1.2.9',
+      date: 'December 28, 2026',
+      changes: ['Standardized backup action font size and button height so Import data matches the other actions.'],
+    },
+    {
+      version: '1.2.8',
+      date: 'December 28, 2026',
+      changes: ['Increased mobile control typography and prevented trend labels from being squeezed.'],
+    },
+    {
+      version: '1.2.7',
+      date: 'December 28, 2026',
+      changes: ['Increased utility and trend control font sizes for clearer, more consistent reading on phone screens.'],
+    },
+    {
+      version: '1.2.6',
+      date: 'December 28, 2026',
+      changes: ['Kept trend range and backup action options on a single row on narrow phone screens.'],
+    },
+    {
+      version: '1.2.5',
+      date: 'December 28, 2026',
+      changes: ['Replaced the All-time trend option with a Custom date-range option.'],
+    },
     {
       version: '1.2.4',
       date: 'December 28, 2026',
@@ -258,6 +297,7 @@ export class Home implements OnInit {
   );
   readonly trendDirection = computed(() => {
     const trendWeeks = this.trendWeeks();
+    if (this.customTrendRangeError()) return 'Choose a valid range';
     if (!this.trendTotal()) return 'Waiting for more data';
     if (trendWeeks.length < 2) return 'One week recorded';
 
@@ -391,6 +431,14 @@ export class Home implements OnInit {
     this.selectedTrendRange.set(trendRange);
   }
 
+  updateCustomTrendStart(start: string) {
+    this.customTrendStart.set(start);
+  }
+
+  updateCustomTrendEnd(end: string) {
+    this.customTrendEnd.set(end);
+  }
+
   completeExercise(exerciseId: number) {
     this.completedExerciseIds.update((completedExerciseIds) =>
       completedExerciseIds.includes(exerciseId)
@@ -441,27 +489,37 @@ export class Home implements OnInit {
     const currentWeek = this.startOfWeek(new Date());
     const selectedTrendRange = this.selectedTrendRange();
     const rangeStart = new Date(currentWeek);
+    let rangeEnd = new Date(currentWeek);
     if (selectedTrendRange === '1m') rangeStart.setMonth(rangeStart.getMonth() - 1);
     if (selectedTrendRange === '6m') rangeStart.setMonth(rangeStart.getMonth() - 6);
     if (selectedTrendRange === '1y') rangeStart.setFullYear(rangeStart.getFullYear() - 1);
+    if (selectedTrendRange === 'custom') {
+      const customStart = this.parseDateInput(this.customTrendStart());
+      const customEnd = this.parseDateInput(this.customTrendEnd());
+      if (!customStart || !customEnd || customStart > customEnd) return [];
+      rangeStart.setTime(customStart.getTime());
+      rangeEnd.setTime(customEnd.getTime());
+      rangeEnd.setHours(23, 59, 59, 999);
+    }
 
     const workoutCounts = new Map<number, number>();
     for (const completedWorkout of completedWorkouts) {
       const completedAt = new Date(completedWorkout.completedAt);
       if (Number.isNaN(completedAt.getTime())) continue;
+      if (selectedTrendRange === 'custom') {
+        const customStart = this.parseDateInput(this.customTrendStart());
+        const customEnd = this.parseDateInput(this.customTrendEnd());
+        if (!customStart || !customEnd || completedAt < customStart || completedAt > rangeEnd) continue;
+      }
       const week = this.startOfWeek(completedAt);
       workoutCounts.set(week.getTime(), (workoutCounts.get(week.getTime()) ?? 0) + 1);
     }
 
     let firstWeek = this.startOfWeek(rangeStart);
-    if (selectedTrendRange === 'all') {
-      const recordedWeeks = [...workoutCounts.keys()];
-      if (!recordedWeeks.length) return [];
-      firstWeek = new Date(Math.min(...recordedWeeks));
-    }
+    const lastWeek = this.startOfWeek(rangeEnd);
 
     const trendWeeks: TrendWeek[] = [];
-    for (let week = new Date(firstWeek); week <= currentWeek; week.setDate(week.getDate() + 7)) {
+    for (let week = new Date(firstWeek); week <= lastWeek; week.setDate(week.getDate() + 7)) {
       trendWeeks.push({
         key: week.getTime(),
         label: new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(week),
@@ -597,11 +655,37 @@ export class Home implements OnInit {
       }));
   }
 
-  private today() {
+  today() {
     const date = new Date();
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  private monthsAgo(date: Date, months: number) {
+    const result = new Date(date);
+    result.setMonth(result.getMonth() - months);
+    return result;
+  }
+
+  private dateInputValue(date: Date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private parseDateInput(value: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    if (
+      date.getFullYear() !== year
+      || date.getMonth() !== month - 1
+      || date.getDate() !== day
+    ) return null;
+    date.setHours(0, 0, 0, 0);
+    return date;
   }
 }

@@ -2,6 +2,42 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.2.10] - 2026-12-28
+
+### Fixed
+
+- Matched Import data typography exactly to the Export data and Change Log buttons.
+
+## [1.2.9] - 2026-12-28
+
+### Changed
+
+- Standardized backup action font size and button height so Import data matches the other actions.
+
+## [1.2.8] - 2026-12-28
+
+### Changed
+
+- Increased mobile control typography and prevented trend labels from being squeezed.
+
+## [1.2.7] - 2026-12-28
+
+### Changed
+
+- Increased utility and trend control font sizes for clearer, more consistent reading on phone screens.
+
+## [1.2.6] - 2026-12-28
+
+### Changed
+
+- Kept trend range and backup action options on a single row on narrow phone screens.
+
+## [1.2.5] - 2026-12-28
+
+### Changed
+
+- Replaced the All-time trend option with a Custom date-range option.
+
 ## [1.2.4] - 2026-12-28
 
 ### Changed

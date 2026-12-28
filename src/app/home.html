@@ -177,6 +177,31 @@
       }
     </div>
 
+    @if (selectedTrendRange() === 'custom') {
+      <div class="custom-trend-range">
+        <label>
+          <span>From</span>
+          <input
+            type="date"
+            [value]="customTrendStart()"
+            (change)="updateCustomTrendStart($any($event.target).value)"
+          />
+        </label>
+        <label>
+          <span>To</span>
+          <input
+            type="date"
+            [value]="customTrendEnd()"
+            [max]="today()"
+            (change)="updateCustomTrendEnd($any($event.target).value)"
+          />
+        </label>
+      </div>
+      @if (customTrendRangeError()) {
+        <p class="trend-range-error" role="alert">{{ customTrendRangeError() }}</p>
+      }
+    }
+
     @if (trendChartPoints().length) {
       <svg
         class="trend-chart"
@@ -198,7 +223,9 @@
         }
       </svg>
     } @else {
-      <div class="trend-empty">Complete a workout to start your weekly trend.</div>
+      <div class="trend-empty">
+        {{ customTrendRangeError() || 'Complete a workout to start your weekly trend.' }}
+      </div>
     }
   </section>
 
@@ -288,5 +315,5 @@
     </div>
   }
 
-  <footer>Ripped В· v1.2.4</footer>
+  <footer>Ripped В· v1.2.10</footer>
 </main>

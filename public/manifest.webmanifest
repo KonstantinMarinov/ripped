@@ -1,7 +1,7 @@
 {
   "name": "Ripped",
   "short_name": "Ripped",
-  "version": "1.2.4",
+  "version": "1.2.10",
   "description": "Ripped fitness app",
   "start_url": "/",
   "display": "standalone",
