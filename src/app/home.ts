@@ -82,6 +82,11 @@ export class Home implements OnInit {
   });
   readonly changeLog: ChangeLogRelease[] = [
     {
+      version: '1.2.11',
+      date: 'December 28, 2026',
+      changes: ['Reduced the spacing between trend chart range options.'],
+    },
+    {
       version: '1.2.10',
       date: 'December 28, 2026',
       changes: ['Matched Import data typography exactly to the Export data and Change Log buttons.'],

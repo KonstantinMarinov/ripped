@@ -2,6 +2,12 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.2.11] - 2026-12-28
+
+### Changed
+
+- Reduced the spacing between trend chart range options.
+
 ## [1.2.10] - 2026-12-28
 
 ### Fixed
