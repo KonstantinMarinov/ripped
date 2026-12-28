@@ -1,0 +1,193 @@
+.start-workout {
+  width: 100%;
+  padding: var(--space-compact) var(--space-roomy);
+  border: 0;
+  background: var(--color-accent);
+  color: var(--color-button-text);
+  font: 800 0.875rem inherit;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgb(29 79 145 / 16%);
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 100ms ease;
+}
+
+.start-workout:hover {
+  background: var(--color-brand);
+}
+
+.start-workout:active {
+  box-shadow: 0 3px 8px rgb(29 79 145 / 20%);
+}
+
+.start-workout:focus-visible,
+.install:focus-visible,
+.create-workout:focus-visible,
+.workout-select:focus-visible,
+.manage-workouts:focus-visible,
+.complete-workout:focus-visible {
+  outline: 3px solid rgb(77 142 220 / 45%);
+  outline-offset: 3px;
+}
+
+.workout-status {
+  justify-self: center;
+  margin: var(--space-tight) 0 0;
+  color: var(--color-text-subtle);
+  font-size: 0.8125rem;
+}
+
+.selected-workout {
+  display: grid;
+  gap: var(--space-tight);
+  width: min(100%, 360px);
+  margin-inline: auto;
+  padding: var(--space-comfortable);
+  border: 1px solid var(--color-border-soft);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.selected-workout h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font: 400 1.625rem / 1.1 var(--font-display);
+}
+
+.selected-exercises {
+  display: grid;
+  gap: var(--space-tight);
+  margin: 0;
+  padding-left: var(--space-comfortable);
+  color: var(--color-text-subtle);
+}
+
+.selected-exercises li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+}
+
+.exercise-summary {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.active-exercise-settings {
+  display: grid;
+  grid-template-columns: minmax(60px, 0.35fr) minmax(0, 1fr);
+  min-width: 0;
+  align-items: end;
+  gap: var(--space-hairline);
+}
+
+.active-exercise-settings > label {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.active-set-repetitions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(75px, 1fr));
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  gap: var(--space-hairline);
+}
+
+.active-exercise-settings label {
+  display: grid;
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+  font-weight: 700;
+}
+
+.active-exercise-settings select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-hairline) var(--space-tight);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-small);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.exercise-name {
+  min-width: 0;
+}
+
+.selected-exercises li span {
+  min-width: 0;
+}
+
+.active-exercise-settings select:focus-visible {
+  outline: 3px solid rgb(77 142 220 / 45%);
+  outline-offset: 2px;
+}
+
+.selected-exercises li.exercise-completed .exercise-name {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.selected-exercises li::marker {
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+.complete-exercise {
+  flex: 0 0 auto;
+  padding: var(--space-hairline) var(--space-tight);
+  border: 1px solid var(--color-border-button);
+  background: var(--color-field);
+  color: var(--color-brand);
+  font: 700 0.6875rem inherit;
+  cursor: pointer;
+}
+
+.complete-exercise:hover {
+  background: var(--color-brand-muted);
+}
+
+.complete-exercise:disabled {
+  border-color: var(--color-border-soft);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.selected-workout .exercise-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.complete-workout {
+  width: 100%;
+  padding: var(--space-compact) var(--space-regular);
+  border: 0;
+  background: var(--color-brand);
+  color: var(--color-button-text);
+  font: 800 0.875rem inherit;
+  cursor: pointer;
+}
+
+.complete-workout:hover {
+  background: var(--color-accent);
+}
+
+.complete-workout:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.completion-error {
+  margin: 0;
+  color: var(--color-negative);
+  font-size: 0.8125rem;
+}

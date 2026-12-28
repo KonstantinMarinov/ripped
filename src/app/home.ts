@@ -34,7 +34,7 @@ interface TrendChartPoint extends TrendWeek {
 @Component({
   selector: 'app-home',
   templateUrl: './home.html',
-  styleUrl: './home.scss',
+  styleUrls: ['./home.scss', './home-workout.scss', './home-history.scss', './home-dialog.scss'],
 })
 export class Home implements OnInit {
   private readonly router = inject(Router);

@@ -1,0 +1,87 @@
+.change-log-button {
+  margin-top: var(--space-roomy);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: 700 0.75rem inherit;
+  cursor: pointer;
+}
+
+.change-log-button:hover {
+  color: var(--color-brand);
+}
+
+.change-log-backdrop {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-comfortable);
+  background: rgb(16 42 67 / 45%);
+}
+
+.change-log-dialog {
+  width: min(480px, 100%);
+  max-height: min(620px, 100%);
+  overflow-y: auto;
+  padding: var(--space-spacious);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 18px 50px rgb(16 42 67 / 25%);
+  text-align: left;
+}
+
+.change-log-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.change-log-heading h2 {
+  margin: 0;
+  font: 400 1.625rem Georgia;
+}
+
+.change-log-heading button {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-faint);
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.change-log-release {
+  padding: var(--space-regular) 0;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.change-log-release:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.change-log-release h3 {
+  display: inline;
+  margin: 0;
+  color: var(--color-brand);
+  font-size: 0.875rem;
+}
+
+.change-log-release span {
+  margin-left: var(--space-tight);
+  color: var(--color-text-faint);
+  font-size: 0.75rem;
+}
+
+.change-log-release ul {
+  margin: var(--space-tight) 0 0;
+  padding-left: var(--space-comfortable);
+  color: var(--color-text-subtle);
+  font-size: 0.8125rem;
+}
+
+.change-log-release li + li {
+  margin-top: var(--space-hairline);
+}
