@@ -1,4 +1,4 @@
-const cacheName = 'ripped-v1.0.0';
+const cacheName = 'ripped-v1.1.5';
 const applicationShellFiles = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 const staticAssetPattern = /\.(?:avif|bmp|css|eot|gif|ico|jpe?g|js|mjs|otf|png|svg|ttf|txt|webmanifest|webp|woff2?)$/i;
 

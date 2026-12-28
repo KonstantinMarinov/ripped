@@ -2,34 +2,147 @@
 
 All notable changes to Ripped are documented in this file.
 
-## [1.0.0] - 2026-12-28
+## [1.1.5] - 2026-12-28
 
 ### Changed
 
-- Simplified the app to show the Ripped name and Ripped Fitness header.
-- Restored the install app prompt.
+- Moved the Install app button to the top of the home screen.
 
-## [1.0.3] - 2026-09-20
+## [1.1.4] - 2026-12-28
+
+### Changed
+
+- Replaced the unclear header image with a recognizable dumbbell icon beside the Ripped headline.
+
+## [1.1.3] - 2026-12-28
+
+### Changed
+
+- Simplified the home header to the Ripped headline and added the fitness app icon.
+
+## [1.1.2] - 2026-12-28
+
+### Changed
+
+- Matched the backup section width and square corners to the other home sections.
+
+## [1.1.1] - 2026-12-28
+
+### Changed
+
+- Refined the backup controls layout to keep the description and actions clear on small screens.
+
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- Added JSON export and import for backing up workout templates and workout history.
+
+## [1.0.16] - 2026-12-28
 
 ### Fixed
 
-- Fixed stale offline cache updates that could prevent the app from loading after deployment.
+- Fixed workout selectors displaying the first option instead of saved targets.
 
-## [1.0.2] - 2026-09-20
+## [1.0.15] - 2026-12-28
 
-### Added
+### Fixed
 
-- Added an in-app change log viewer.
+- Preserved saved set and per-set repetition targets when starting a workout.
 
-## [1.0.1] - 2026-09-20
+## [1.0.14] - 2026-12-28
 
 ### Changed
 
-- Moved the import and export controls above the weight-entry history.
-- Made import and export button typography consistent.
+- Renamed the IndexedDB database from `ontrack` to `ripped`.
 
-## [1.0.0]
+## [1.0.13] - 2026-12-28
+
+### Fixed
+
+- Start Workout now initializes each exercise from the sets and per-set repetitions saved in the selected workout.
+
+## [1.0.12] - 2026-12-28
 
 ### Added
 
-- Initial OnTrack release with local weight tracking, trend charts, JSON backup import/export, and offline support.
+- Added individual repetition selectors for every set in Create Workout, Manage Workouts, and Start Workout.
+- Migrated existing single-repetition exercise records to per-set repetition arrays.
+
+## [1.0.11] - 2026-12-28
+
+### Added
+
+- Added editable set and repetition targets to exercises in the Start Workout flow.
+- Saved adjusted targets to completed workout history.
+
+## [1.0.10] - 2026-12-28
+
+### Added
+
+- Added per-exercise set and repetition targets to workout records, with selectors in workout creation and management.
+- Added set and repetition targets to active workout and workout history displays.
+
+## [1.0.9] - 2026-12-28
+
+### Changed
+
+- Simplified the workout trend chart to a responsive line chart without weekly scrolling.
+
+## [1.0.8] - 2026-12-28
+
+### Added
+
+- Added a weekly workout trend chart with selectable time ranges.
+
+## [1.0.7] - 2026-12-28
+
+### Changed
+
+- Added completed exercise status to expandable workout history entries.
+
+## [1.0.6] - 2026-12-28
+
+### Added
+
+- Added per-exercise completion controls and expandable workout history entries.
+
+## [1.0.5] - 2026-12-28
+
+### Changed
+
+- Placed workout history below the active workout form.
+
+## [1.0.4] - 2026-12-28
+
+### Added
+
+- Added a workout history that records completed workouts on the home page.
+
+## [1.0.3] - 2026-12-28
+
+### Changed
+
+- Moved workout selection into the active workout exercise form.
+
+## [1.0.2] - 2026-12-28
+
+### Changed
+
+- Added a Start to Select workout flow with exercise details and workout completion.
+
+## [1.0.1] - 2026-12-28
+
+### Changed
+
+- Added the Start new workout button and active workout status.
+- Added the built-in Freeform workout option; other workout options can be supplied by the local database.
+- Added a Create Workout page with editable, reorderable exercises saved to the local database.
+- Added a Manage Workouts page for editing and deleting created workouts.
+- Optimized the home controls for a phone-friendly vertical layout.
+
+## [1.0.0] - 2026-12-28
+
+### Added
+
+- Initial Ripped fitness app release.

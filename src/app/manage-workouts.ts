@@ -1,0 +1,157 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { NewWorkout, WorkoutDatabaseService, WorkoutExercise } from './workout-database.service';
+
+@Component({
+  selector: 'app-manage-workouts',
+  templateUrl: './manage-workouts.html',
+  styleUrl: './manage-workouts.scss',
+})
+export class ManageWorkouts implements OnInit {
+  private readonly router = inject(Router);
+  private readonly workoutDatabase = inject(WorkoutDatabaseService);
+  readonly workouts = this.workoutDatabase.workouts;
+  readonly editingWorkoutId = signal<number | null>(null);
+  readonly editingName = signal('');
+  readonly editingExercises = signal<WorkoutExercise[]>([]);
+  readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
+  readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
+  readonly isSaving = signal(false);
+  readonly deletingWorkoutId = signal<number | null>(null);
+  readonly errorMessage = signal('');
+  private nextExerciseId = 0;
+
+  ngOnInit() {
+    void this.workoutDatabase.loadWorkouts().catch(() => {
+      this.errorMessage.set('Workouts could not be loaded.');
+    });
+  }
+
+  back() { this.router.navigate(['/']); }
+
+  startEditing(workoutId: number) {
+    const workout = this.workouts().find((candidate) => candidate.id === workoutId);
+    if (!workout) return;
+    this.editingWorkoutId.set(workoutId);
+    this.editingName.set(workout.name);
+    this.editingExercises.set(workout.exercises.map((exercise) => ({ ...exercise })));
+    this.errorMessage.set('');
+  }
+
+  cancelEditing() {
+    this.editingWorkoutId.set(null);
+    this.editingExercises.set([]);
+  }
+
+  addExercise() {
+    const exerciseNumber = this.editingExercises().length + 1;
+    this.editingExercises.update((exercises) => [
+      ...exercises,
+      {
+        id: Date.now() + this.nextExerciseId++,
+        name: `Exercise ${exerciseNumber}`,
+        sets: 3,
+        repetitions: [10, 10, 10],
+      },
+    ]);
+  }
+
+  updateExerciseName(exerciseId: number, name: string) {
+    this.editingExercises.update((exercises) =>
+      exercises.map((exercise) => exercise.id === exerciseId ? { ...exercise, name } : exercise),
+    );
+  }
+
+  updateExerciseSets(exerciseId: number, sets: string) {
+    const setCount = Number(sets);
+    this.editingExercises.update((exercises) =>
+      exercises.map((exercise) => exercise.id === exerciseId
+        ? {
+          ...exercise,
+          sets: setCount,
+          repetitions: this.resizeRepetitions(exercise.repetitions, setCount),
+        }
+        : exercise,
+      ),
+    );
+  }
+
+  updateSetRepetitions(exerciseId: number, setIndex: number, repetitions: string) {
+    const repetitionCount = Number(repetitions);
+    this.editingExercises.update((exercises) =>
+      exercises.map((exercise) => {
+        if (exercise.id !== exerciseId) return exercise;
+        const updatedRepetitions = [...exercise.repetitions];
+        updatedRepetitions[setIndex] = repetitionCount;
+        return { ...exercise, repetitions: updatedRepetitions };
+      }),
+    );
+  }
+
+  removeExercise(exerciseId: number) {
+    this.editingExercises.update((exercises) =>
+      exercises.filter((exercise) => exercise.id !== exerciseId),
+    );
+  }
+
+  moveExercise(index: number, direction: -1 | 1) {
+    const targetIndex = index + direction;
+    const exercises = [...this.editingExercises()];
+    if (targetIndex < 0 || targetIndex >= exercises.length) return;
+    [exercises[index], exercises[targetIndex]] = [exercises[targetIndex], exercises[index]];
+    this.editingExercises.set(exercises);
+  }
+
+  async saveEditing() {
+    const workoutId = this.editingWorkoutId();
+    const name = this.editingName().trim();
+    if (workoutId === null || !name) {
+      this.errorMessage.set('Enter a workout name.');
+      return;
+    }
+
+    this.isSaving.set(true);
+    this.errorMessage.set('');
+    const changes: NewWorkout = {
+      name,
+      exercises: this.editingExercises().map((exercise) => ({
+        ...exercise,
+        name: exercise.name.trim(),
+      })),
+    };
+    try {
+      await this.workoutDatabase.updateWorkout(workoutId, changes);
+      this.cancelEditing();
+    } catch {
+      this.errorMessage.set('The workout could not be saved. Please try again.');
+    } finally {
+      this.isSaving.set(false);
+    }
+  }
+
+  async deleteWorkout(workoutId: number) {
+    const workout = this.workouts().find((candidate) => candidate.id === workoutId);
+    if (!workout || !window.confirm(`Delete "${workout.name}"?`)) return;
+
+    this.deletingWorkoutId.set(workoutId);
+    try {
+      await this.workoutDatabase.deleteWorkout(workoutId);
+      if (this.editingWorkoutId() === workoutId) this.cancelEditing();
+    } catch {
+      this.errorMessage.set('The workout could not be deleted. Please try again.');
+    } finally {
+      this.deletingWorkoutId.set(null);
+    }
+  }
+
+  private updateExercise(exerciseId: number, changes: Partial<WorkoutExercise>) {
+    this.editingExercises.update((exercises) =>
+      exercises.map((exercise) => exercise.id === exerciseId ? { ...exercise, ...changes } : exercise),
+    );
+  }
+
+  private resizeRepetitions(repetitions: number[], setCount: number): number[] {
+    const lastRepetition = repetitions[repetitions.length - 1] ?? 10;
+    return Array.from({ length: setCount }, (_, index) => repetitions[index] ?? lastRepetition);
+  }
+}

@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { routes } from './app.routes';
+import { Home } from './home';
+import { WorkoutDatabaseService } from './workout-database.service';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [App],
+      imports: [App, Home],
+      providers: [provideRouter(routes)],
     }).compileComponents();
   });
 
@@ -15,12 +20,129 @@ describe('App', () => {
   });
 
   it('should render the Ripped name and fitness header', async () => {
-    const fixture = TestBed.createComponent(App);
+    const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent?.replace(/\s+/g, ' ').trim()).toBe('Ripped Ripped Fitness');
-    expect(compiled.querySelector('.app-name')?.textContent?.trim()).toBe('Ripped');
-    expect(compiled.querySelector('h1')?.textContent?.trim()).toBe('Ripped Fitness');
+    expect(compiled.textContent?.replace(/\s+/g, ' ').trim()).toContain('Ripped Start Workout');
+    expect(compiled.querySelector('.app-name')).toBeNull();
+    expect(compiled.querySelector('.app-icon')).toBeTruthy();
+    expect(compiled.querySelector('h1')?.textContent?.trim()).toBe('Ripped');
+    expect(compiled.querySelector('.workout-select')).toBeNull();
+    expect(compiled.querySelector('.workout-trend')).toBeTruthy();
+    expect(compiled.querySelectorAll<HTMLButtonElement>('.trend-range-selector button').length).toBe(4);
+    expect(compiled.querySelector('.trend-chart')?.getAttribute('viewBox')).toBe('0 0 100 100');
+    expect(compiled.querySelector('.trend-chart-scroll')).toBeNull();
+    expect(compiled.querySelector('.workout-history')).toBeTruthy();
+    expect(compiled.querySelector('.history-empty')?.textContent).toContain('Completed workouts will appear here');
+  });
+
+  it('reveals the workout selector after starting', () => {
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector<HTMLButtonElement>('.start-workout')?.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.selected-workout .workout-select')).toBeTruthy();
+    const options = [...fixture.nativeElement.querySelectorAll<HTMLOptionElement>('.workout-select option')]
+      .map((option) => ({ value: option.value, label: option.textContent?.trim() }));
+
+    expect(options).toEqual([
+      { value: '', label: 'Select Workout' },
+      { value: 'freeform', label: 'Freeform' },
+    ]);
+  });
+
+  it('shows the selected workout, allows completion, and adds it to history', async () => {
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector<HTMLButtonElement>('.start-workout')?.click();
+    fixture.detectChanges();
+
+    const workoutSelect = fixture.nativeElement.querySelector<HTMLSelectElement>('.workout-select');
+    workoutSelect.value = 'freeform';
+    workoutSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.selected-workout h2')?.textContent?.trim()).toBe('Freeform');
+    expect(fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-workout')).toBeTruthy();
+
+    fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-workout')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.workout-select')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.selected-workout')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.history-entry h3')?.textContent?.trim()).toBe('Freeform');
+    expect(fixture.nativeElement.querySelector('.trend-chart')).toBeTruthy();
+  });
+
+  it('can complete individual exercises and expand history entries', async () => {
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    workoutDatabase.workouts.set([{
+      id: 1,
+      name: 'Strength Day',
+      exercises: [{ id: 10, name: 'Squats', sets: 4, repetitions: [12, 10, 8, 6] }],
+      createdAt: '2026-12-28T08:00:00.000Z',
+    }]);
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector<HTMLButtonElement>('.start-workout')?.click();
+    fixture.detectChanges();
+
+    const workoutSelect = fixture.nativeElement.querySelector<HTMLSelectElement>('.workout-select');
+    workoutSelect.value = '1';
+    workoutSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const exerciseSettings = fixture.nativeElement.querySelectorAll<HTMLSelectElement>(
+      '.active-exercise-settings select',
+    );
+    expect(exerciseSettings[0].value).toBe('4');
+    expect(exerciseSettings[1].value).toBe('12');
+    expect(exerciseSettings[2].value).toBe('10');
+    expect(exerciseSettings[3].value).toBe('8');
+    expect(exerciseSettings[4].value).toBe('6');
+    exerciseSettings[2].value = '5';
+    exerciseSettings[2].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const exerciseButton = fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-exercise');
+    exerciseButton?.click();
+    fixture.detectChanges();
+    expect(exerciseButton?.disabled).toBe(true);
+    expect(exerciseButton?.textContent?.trim()).toBe('Completed');
+
+    fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-workout')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const historyEntry = fixture.nativeElement.querySelector<HTMLDetailsElement>('.history-entry');
+    expect(historyEntry).toBeTruthy();
+    expect(historyEntry.querySelector('.history-exercises li span')?.textContent?.trim()).toBe('Squats');
+    expect(historyEntry.querySelector('.exercise-prescription')?.textContent?.trim()).toBe('4 sets: 12 / 5 / 8 / 6 reps');
+    expect(historyEntry.querySelector('.history-exercise-status')?.textContent?.trim()).toBe('Completed');
+  });
+
+  it('opens the Create Workout page', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector<HTMLButtonElement>('.create-workout')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.create-workout-page')).toBeTruthy();
+  });
+
+  it('starts a new workout when the button is clicked', () => {
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector<HTMLButtonElement>('.start-workout');
+
+    button.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.workoutStartedAt()).not.toBe('');
+    expect(fixture.nativeElement.querySelector('.workout-status')?.textContent).toContain('Workout started at');
   });
 
   it.skip('places backup controls before the weight-entry history', () => {

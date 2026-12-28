@@ -1,0 +1,242 @@
+:host {
+  display: block;
+}
+
+.manage-workouts-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-generous);
+}
+
+.manage-workouts-card {
+  width: min(680px, 100%);
+  padding: var(--space-spacious);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 18px 50px rgb(16 42 67 / 12%);
+}
+
+.manage-workouts-heading,
+.workout-card-heading,
+.exercise-heading,
+.workout-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+}
+
+.manage-workouts-heading {
+  margin-bottom: var(--space-spacious);
+}
+
+.manage-workouts-heading h1 {
+  margin: var(--space-tight) 0 0;
+  color: var(--color-ink);
+  font: 400 clamp(2rem, 8vw, 3rem) / 1 var(--font-display);
+  letter-spacing: -0.05em;
+}
+
+.manage-workouts-heading p {
+  margin: var(--space-tight) 0 0;
+  color: var(--color-text-subtle);
+  font-size: 0.875rem;
+}
+
+.back-button,
+.edit-button,
+.cancel-button,
+.save-button,
+.delete-button,
+.add-exercise,
+.exercise-move,
+.remove-exercise {
+  border: 0;
+  border-radius: var(--radius-small);
+  font: 700 0.8125rem inherit;
+  cursor: pointer;
+}
+
+.back-button,
+.cancel-button,
+.edit-button {
+  padding: var(--space-tight) var(--space-regular);
+  background: transparent;
+  color: var(--color-brand);
+}
+
+.save-button,
+.delete-button {
+  padding: var(--space-tight) var(--space-regular);
+  color: var(--color-button-text);
+}
+
+.save-button { background: var(--color-accent); }
+.delete-button { background: var(--color-negative); }
+
+.save-button:hover { background: var(--color-brand); }
+.edit-button:hover,
+.cancel-button:hover,
+.back-button:hover { background: var(--color-field); }
+.delete-button:hover { background: #934a38; }
+
+.workout-list {
+  display: grid;
+  gap: var(--space-regular);
+}
+
+.workout-card {
+  padding: var(--space-regular);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+}
+
+.workout-card h2,
+.exercise-heading h2 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1rem;
+}
+
+.workout-card ol {
+  margin: var(--space-tight) 0 0;
+  padding-left: var(--space-comfortable);
+  color: var(--color-text-subtle);
+  font-size: 0.8125rem;
+}
+
+.workout-card li + li { margin-top: var(--space-hairline); }
+
+.exercise-prescription {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.edit-workout-form {
+  display: grid;
+  gap: var(--space-regular);
+}
+
+label {
+  display: grid;
+  gap: var(--space-tight);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-tight) var(--space-regular);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.exercise-heading { justify-content: flex-start; }
+
+.add-exercise {
+  width: 30px;
+  height: 30px;
+  background: var(--color-accent);
+  color: var(--color-button-text);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.exercise-list {
+  display: grid;
+  gap: var(--space-tight);
+}
+
+.exercise-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-tight);
+  align-items: center;
+}
+
+.exercise-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(70px, 0.6fr);
+  gap: var(--space-tight);
+  align-items: end;
+}
+
+.set-repetitions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(75px, 1fr));
+  grid-column: 1 / -1;
+  gap: var(--space-tight);
+}
+
+.exercise-setting {
+  gap: 2px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-tight) var(--space-hairline);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.exercise-controls {
+  display: flex;
+  gap: var(--space-hairline);
+}
+
+.exercise-move,
+.remove-exercise {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border-control);
+  background: var(--color-white);
+  color: var(--color-brand);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.remove-exercise { color: var(--color-negative); }
+
+.exercise-move:hover:not(:disabled),
+.remove-exercise:hover { background: var(--color-field); }
+
+.workout-card-actions { justify-content: flex-end; }
+
+.form-error {
+  margin: 0 0 var(--space-regular);
+  color: var(--color-negative);
+  font-size: 0.8125rem;
+}
+
+.empty-workouts {
+  margin: 0;
+  color: var(--color-text-faint);
+  text-align: center;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 3px solid rgb(77 142 220 / 45%);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}

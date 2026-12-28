@@ -1,0 +1,257 @@
+<main>
+  <header class="app-header">
+    <h1>Ripped</h1>
+    <svg class="app-icon" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="5" y="23" width="8" height="18" rx="1" />
+      <rect x="14" y="18" width="7" height="28" rx="1" />
+      <rect x="43" y="18" width="7" height="28" rx="1" />
+      <rect x="51" y="23" width="8" height="18" rx="1" />
+      <rect x="20" y="29" width="24" height="6" rx="2" />
+    </svg>
+  </header>
+
+  @if (installPrompt()) {
+    <button class="install" type="button" (click)="install()">Install app</button>
+  }
+
+  <div class="workout-actions">
+    @if (!workoutStartedAt()) {
+      <button class="start-workout" type="button" (click)="startNewWorkout()">
+        Start Workout
+      </button>
+    }
+
+    <button class="create-workout" type="button" (click)="openCreateWorkout()">Create Workout</button>
+  </div>
+
+  <button class="manage-workouts" type="button" (click)="openManageWorkouts()">
+    Manage Workouts
+  </button>
+
+  @if (workoutStartedAt()) {
+    <p class="workout-status" role="status">Workout started at {{ workoutStartedAt() }}.</p>
+  }
+
+  @if (workoutStartedAt()) {
+    <section class="selected-workout" aria-labelledby="selected-workout-title">
+      <label class="workout-picker">
+        <span>Select Workout</span>
+        <select
+          class="workout-select"
+          aria-label="Select Workout"
+          [value]="selectedWorkoutId()"
+          (change)="selectWorkout($any($event.target).value)"
+        >
+          <option value="">Select Workout</option>
+          <option value="freeform">Freeform</option>
+          @for (workout of workouts(); track workout.id) {
+            <option [value]="workout.id">{{ workout.name }}</option>
+          }
+        </select>
+      </label>
+
+      @if (selectedWorkout(); as workout) {
+        <h2 id="selected-workout-title">{{ workout.name }}</h2>
+
+        @if (workout.exercises.length) {
+          <ol class="selected-exercises">
+            @for (exercise of workout.exercises; track exercise.id) {
+              <li [class.exercise-completed]="isExerciseCompleted(exercise.id)">
+                <div class="exercise-summary">
+                  <span class="exercise-name">{{ exercise.name }}</span>
+                  <div class="active-exercise-settings">
+                    <label>
+                      <span>Sets</span>
+                      <select
+                        [value]="exercise.sets"
+                        [attr.aria-label]="exercise.name + ' sets'"
+                        [disabled]="isExerciseCompleted(exercise.id) || isCompletingWorkout()"
+                        (change)="updateExerciseSets(exercise.id, $any($event.target).value)"
+                      >
+                        @for (sets of setOptions; track sets) {
+                          <option [value]="sets" [selected]="sets === exercise.sets">{{ sets }}</option>
+                        }
+                      </select>
+                    </label>
+                    <div class="active-set-repetitions" role="group" [attr.aria-label]="exercise.name + ' repetitions per set'">
+                      @for (repetitions of exercise.repetitions; track $index; let setIndex = $index) {
+                        <label>
+                          <span>Set {{ setIndex + 1 }} reps</span>
+                          <select
+                            [value]="repetitions"
+                            [attr.aria-label]="exercise.name + ' set ' + (setIndex + 1) + ' repetitions'"
+                            [disabled]="isExerciseCompleted(exercise.id) || isCompletingWorkout()"
+                            (change)="updateSetRepetitions(exercise.id, setIndex, $any($event.target).value)"
+                          >
+                            @for (repetitionOption of repetitionOptions; track repetitionOption) {
+                              <option
+                                [value]="repetitionOption"
+                                [selected]="repetitionOption === repetitions"
+                              >{{ repetitionOption }}</option>
+                            }
+                          </select>
+                        </label>
+                      }
+                    </div>
+                  </div>
+                </div>
+                <button
+                  class="complete-exercise"
+                  type="button"
+                  [disabled]="isExerciseCompleted(exercise.id)"
+                  [attr.aria-label]="(isExerciseCompleted(exercise.id) ? 'Completed ' : 'Complete ') + exercise.name"
+                  (click)="completeExercise(exercise.id)"
+                >
+                  {{ isExerciseCompleted(exercise.id) ? 'Completed' : 'Complete' }}
+                </button>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="exercise-empty">No exercises have been added to this workout.</p>
+        }
+
+        @if (completionError()) {
+          <p class="completion-error" role="alert">{{ completionError() }}</p>
+        }
+
+        <button
+          class="complete-workout"
+          type="button"
+          [disabled]="isCompletingWorkout()"
+          (click)="completeWorkout()"
+        >
+          {{ isCompletingWorkout() ? 'Completing...' : 'Complete Workout' }}
+        </button>
+      }
+    </section>
+  }
+
+  <section class="workout-trend" aria-labelledby="workout-trend-title">
+    <div class="workout-trend-heading">
+      <div>
+        <span class="trend-eyebrow">WORKOUT TREND</span>
+        <h2 id="workout-trend-title">Your rhythm</h2>
+      </div>
+      <div class="trend-summary">
+        <strong>{{ trendTotal() }}</strong>
+        <span>workouts · {{ trendDirection() }}</span>
+      </div>
+    </div>
+
+    <div class="trend-range-selector" role="group" aria-label="Trend time range">
+      @for (trendRange of trendRanges; track trendRange.value) {
+        <button
+          type="button"
+          [class.active]="selectedTrendRange() === trendRange.value"
+          [attr.aria-pressed]="selectedTrendRange() === trendRange.value"
+          (click)="selectTrendRange(trendRange.value)"
+        >
+          {{ trendRange.label }}
+        </button>
+      }
+    </div>
+
+    @if (trendChartPoints().length) {
+      <svg
+        class="trend-chart"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label="Completed workouts trend"
+      >
+        <polyline [attr.points]="trendChartPolyline()" />
+      </svg>
+    } @else {
+      <div class="trend-empty">Complete a workout to start your weekly trend.</div>
+    }
+  </section>
+
+  <div class="data-tools">
+    <div>
+      <b>Keep a copy of your progress</b>
+      <span>Export a JSON backup or import one from Ripped.</span>
+    </div>
+    <div>
+      <button class="data-button" type="button" (click)="exportData()">Export data</button>
+      <label class="data-button import">
+        Import data<input type="file" accept="application/json,.json" (change)="importData($event)" />
+      </label>
+      <button class="data-button" type="button" (click)="openChangeLog()">Change Log</button>
+    </div>
+  </div>
+
+  <section class="workout-history" aria-labelledby="workout-history-title">
+    <div class="workout-history-heading">
+      <h2 id="workout-history-title">Workout History</h2>
+      <span>{{ completedWorkouts().length }}</span>
+    </div>
+
+    @if (completedWorkouts().length) {
+      <div class="history-list">
+        @for (completedWorkout of completedWorkouts(); track completedWorkout.id) {
+          <details class="history-entry">
+            <summary class="history-summary">
+              <div>
+                <h3>{{ completedWorkout.name }}</h3>
+                <time [attr.datetime]="completedWorkout.completedAt">
+                  {{ formatCompletedAt(completedWorkout.completedAt) }}
+                </time>
+              </div>
+              <span class="history-exercise-count">
+                {{ completedWorkout.exercises.length }} {{ completedWorkout.exercises.length === 1 ? 'exercise' : 'exercises' }}
+              </span>
+            </summary>
+            @if (completedWorkout.exercises.length) {
+              <ol class="history-exercises">
+                @for (exercise of completedWorkout.exercises; track exercise.id) {
+                  <li [class.history-exercise-completed]="completedWorkout.completedExerciseIds.includes(exercise.id)">
+                    <span>{{ exercise.name }}</span>
+                    <span class="exercise-prescription">{{ exercise.sets }} sets: {{ exercise.repetitions.join(' / ') }} reps</span>
+                    <span class="history-exercise-status">
+                      {{ completedWorkout.completedExerciseIds.includes(exercise.id) ? 'Completed' : 'Not completed' }}
+                    </span>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p class="history-no-exercises">No exercises were recorded.</p>
+            }
+          </details>
+        }
+      </div>
+    } @else {
+      <p class="history-empty">Completed workouts will appear here.</p>
+    }
+  </section>
+
+  @if (isChangeLogOpen()) {
+    <div class="change-log-backdrop" (click)="closeChangeLog()">
+      <section
+        class="change-log-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="change-log-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="change-log-heading">
+          <h2 id="change-log-title">Change Log</h2>
+          <button type="button" aria-label="Close change log" (click)="closeChangeLog()">Г—</button>
+        </div>
+        @for (release of changeLog; track release.version) {
+          <article class="change-log-release">
+            <h3>v{{ release.version }}</h3>
+            <span>{{ release.date }}</span>
+            <ul>
+              @for (change of release.changes; track change) {
+                <li>{{ change }}</li>
+              }
+            </ul>
+          </article>
+        }
+      </section>
+    </div>
+  }
+
+  <footer>Ripped В· v1.1.5</footer>
+</main>

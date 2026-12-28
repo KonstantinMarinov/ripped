@@ -1,11 +1,11 @@
 {
   "name": "Ripped",
   "short_name": "Ripped",
-  "version": "1.0.0",
+  "version": "1.1.5",
   "description": "Ripped fitness app",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fbfcfa",
-  "theme_color": "#315e4d",
+  "background_color": "#f8fbff",
+  "theme_color": "#1d4f91",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

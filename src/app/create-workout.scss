@@ -1,0 +1,212 @@
+:host {
+  display: block;
+}
+
+.create-workout-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-generous);
+}
+
+.create-workout-card {
+  width: min(520px, 100%);
+  padding: var(--space-spacious);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 18px 50px rgb(16 42 67 / 12%);
+}
+
+.create-workout-heading {
+  margin-bottom: var(--space-spacious);
+}
+
+.create-workout-heading h1 {
+  margin: var(--space-tight) 0 0;
+  color: var(--color-ink);
+  font: 400 clamp(2rem, 8vw, 3rem) / 1 var(--font-display);
+  letter-spacing: -0.05em;
+}
+
+.create-workout-heading p {
+  margin: var(--space-tight) 0 0;
+  color: var(--color-text-subtle);
+  font-size: 0.875rem;
+}
+
+form {
+  display: grid;
+  gap: var(--space-regular);
+}
+
+label {
+  display: grid;
+  gap: var(--space-tight);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-tight) var(--space-regular);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.exercise-section {
+  display: grid;
+  gap: var(--space-tight);
+}
+
+.exercise-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-ink);
+}
+
+.exercise-heading h2 {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.add-exercise {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-button-text);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.add-exercise:hover {
+  background: var(--color-brand);
+}
+
+.exercise-list {
+  display: grid;
+  gap: var(--space-tight);
+}
+
+.exercise-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-tight);
+  align-items: center;
+}
+
+.exercise-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(70px, 0.6fr);
+  gap: var(--space-tight);
+  align-items: end;
+}
+
+.set-repetitions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(75px, 1fr));
+  grid-column: 1 / -1;
+  gap: var(--space-tight);
+}
+
+.exercise-setting {
+  gap: 2px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-tight) var(--space-hairline);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.exercise-controls {
+  display: flex;
+  gap: var(--space-hairline);
+}
+
+.exercise-move {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-small);
+  background: var(--color-white);
+  color: var(--color-brand);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.exercise-move:hover:not(:disabled) {
+  background: var(--color-field);
+}
+
+.exercise-empty {
+  margin: 0;
+  color: var(--color-text-faint);
+  font-size: 0.8125rem;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 3px solid rgb(77 142 220 / 45%);
+  outline-offset: 2px;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--color-negative);
+  font-size: 0.8125rem;
+}
+
+.create-workout-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-tight);
+  margin-top: var(--space-tight);
+}
+
+.create-workout-actions button {
+  padding: var(--space-tight) var(--space-regular);
+  border: 0;
+  border-radius: var(--radius-small);
+  font: 700 0.8125rem inherit;
+  cursor: pointer;
+}
+
+.cancel-workout {
+  background: transparent;
+  color: var(--color-brand);
+}
+
+.save-workout {
+  background: var(--color-accent);
+  color: var(--color-button-text);
+}
+
+.save-workout:hover {
+  background: var(--color-brand);
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}

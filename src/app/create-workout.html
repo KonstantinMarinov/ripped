@@ -1,0 +1,113 @@
+<main class="create-workout-page">
+  <section class="create-workout-card" aria-labelledby="create-workout-title">
+    <div class="create-workout-heading">
+      <div class="app-name">Ripped</div>
+      <h1 id="create-workout-title">Create Workout</h1>
+      <p>Save a workout to your local workout library.</p>
+    </div>
+
+    <form (submit)="save($event)" novalidate>
+      <label>
+        <span>Workout name</span>
+        <input
+          type="text"
+          required
+          maxlength="80"
+          autocomplete="off"
+          placeholder="e.g. Monday strength"
+          [value]="workoutName()"
+          (input)="workoutName.set($any($event.target).value)"
+        />
+      </label>
+
+      <section class="exercise-section" aria-labelledby="exercise-list-title">
+        <div class="exercise-heading">
+          <h2 id="exercise-list-title">Exercises</h2>
+          <button class="add-exercise" type="button" aria-label="Add exercise" (click)="addExercise()">+</button>
+        </div>
+
+        @if (exercises().length) {
+          <div class="exercise-list">
+            @for (exercise of exercises(); track exercise.id; let exerciseIndex = $index) {
+              <div class="exercise-row">
+                <div class="exercise-fields">
+                  <input
+                    type="text"
+                    maxlength="80"
+                    [value]="exercise.name"
+                    [attr.aria-label]="'Exercise ' + (exerciseIndex + 1) + ' name'"
+                    (input)="updateExerciseName(exercise.id, $any($event.target).value)"
+                  />
+                  <label class="exercise-setting">
+                    <span>Sets</span>
+                    <select
+                      [value]="exercise.sets"
+                      [attr.aria-label]="exercise.name + ' sets'"
+                      (change)="updateExerciseSets(exercise.id, $any($event.target).value)"
+                    >
+                      @for (sets of setOptions; track sets) {
+                        <option [value]="sets" [selected]="sets === exercise.sets">{{ sets }}</option>
+                      }
+                    </select>
+                  </label>
+                  <div class="set-repetitions" role="group" [attr.aria-label]="exercise.name + ' repetitions per set'">
+                    @for (repetitions of exercise.repetitions; track $index; let setIndex = $index) {
+                      <label class="exercise-setting">
+                        <span>Set {{ setIndex + 1 }} reps</span>
+                        <select
+                          [value]="repetitions"
+                          [attr.aria-label]="exercise.name + ' set ' + (setIndex + 1) + ' repetitions'"
+                          (change)="updateSetRepetitions(exercise.id, setIndex, $any($event.target).value)"
+                        >
+                          @for (repetitionOption of repetitionOptions; track repetitionOption) {
+                              <option
+                                [value]="repetitionOption"
+                                [selected]="repetitionOption === repetitions"
+                              >{{ repetitionOption }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                  </div>
+                </div>
+                <div class="exercise-controls">
+                  <button
+                    class="exercise-move"
+                    type="button"
+                    [disabled]="exerciseIndex === 0"
+                    [attr.aria-label]="'Move ' + exercise.name + ' up'"
+                    (click)="moveExercise(exerciseIndex, -1)"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    class="exercise-move"
+                    type="button"
+                    [disabled]="exerciseIndex === exercises().length - 1"
+                    [attr.aria-label]="'Move ' + exercise.name + ' down'"
+                    (click)="moveExercise(exerciseIndex, 1)"
+                  >
+                    ↓
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="exercise-empty">Add exercises with the plus button.</p>
+        }
+      </section>
+
+      @if (errorMessage()) {
+        <p class="form-error" role="alert">{{ errorMessage() }}</p>
+      }
+
+      <div class="create-workout-actions">
+        <button class="cancel-workout" type="button" (click)="cancel()">Cancel</button>
+        <button class="save-workout" type="submit" [disabled]="isSaving()">
+          {{ isSaving() ? 'Saving…' : 'Save Workout' }}
+        </button>
+      </div>
+    </form>
+  </section>
+</main>
