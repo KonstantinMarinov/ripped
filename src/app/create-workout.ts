@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { WorkoutDatabaseService, WorkoutExercise } from './workout-database.service';
+import { ExerciseType, WorkoutDatabaseService, WorkoutExercise } from './workout-database.service';
 
 @Component({
   selector: 'app-create-workout',
@@ -12,6 +12,10 @@ export class CreateWorkout {
   readonly exercises = signal<WorkoutExercise[]>([]);
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
+  readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
+    { value: 'weight', label: 'Weight' },
+    { value: 'time', label: 'Time' },
+  ];
   readonly isSaving = signal(false);
   readonly errorMessage = signal('');
   private nextExerciseId = 0;
@@ -22,14 +26,15 @@ export class CreateWorkout {
   ) {}
 
   addExercise() {
-    const exerciseNumber = this.exercises().length + 1;
     this.exercises.update((existingExercises) => [
       ...existingExercises,
       {
         id: Date.now() + this.nextExerciseId++,
-        name: `Exercise ${exerciseNumber}`,
+        name: '',
         sets: 3,
         repetitions: [10, 10, 10],
+        type: 'weight',
+        amounts: [0, 0, 0],
       },
     ]);
   }
@@ -50,10 +55,15 @@ export class CreateWorkout {
           ...exercise,
           sets: setCount,
           repetitions: this.resizeRepetitions(exercise.repetitions, setCount),
+          amounts: this.resizeAmounts(exercise.amounts, setCount),
         }
         : exercise,
       ),
     );
+  }
+
+  updateExerciseType(exerciseId: number, type: ExerciseType) {
+    this.updateExercise(exerciseId, { type });
   }
 
   updateSetRepetitions(exerciseId: number, setIndex: number, repetitions: string) {
@@ -64,6 +74,18 @@ export class CreateWorkout {
         const updatedRepetitions = [...exercise.repetitions];
         updatedRepetitions[setIndex] = repetitionCount;
         return { ...exercise, repetitions: updatedRepetitions };
+      }),
+    );
+  }
+
+  updateSetAmount(exerciseId: number, setIndex: number, amount: string) {
+    const amountValue = Number(amount);
+    this.exercises.update((existingExercises) =>
+      existingExercises.map((exercise) => {
+        if (exercise.id !== exerciseId) return exercise;
+        const updatedAmounts = [...exercise.amounts];
+        updatedAmounts[setIndex] = Number.isFinite(amountValue) && amountValue >= 0 ? amountValue : 0;
+        return { ...exercise, amounts: updatedAmounts };
       }),
     );
   }
@@ -84,6 +106,10 @@ export class CreateWorkout {
     const name = this.workoutName().trim();
     if (!name) {
       this.errorMessage.set('Enter a workout name.');
+      return;
+    }
+    if (this.exercises().some((exercise) => !exercise.name.trim())) {
+      this.errorMessage.set('Enter a name for every exercise.');
       return;
     }
 
@@ -123,5 +149,9 @@ export class CreateWorkout {
   private resizeRepetitions(repetitions: number[], setCount: number): number[] {
     const lastRepetition = repetitions[repetitions.length - 1] ?? 10;
     return Array.from({ length: setCount }, (_, index) => repetitions[index] ?? lastRepetition);
+  }
+
+  private resizeAmounts(amounts: number[], setCount: number): number[] {
+    return Array.from({ length: setCount }, (_, index) => amounts[index] ?? amounts[amounts.length - 1] ?? 0);
   }
 }

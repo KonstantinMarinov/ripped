@@ -1,10 +1,14 @@
 import { Injectable, signal } from '@angular/core';
 
+export type ExerciseType = 'weight' | 'time';
+
 export interface WorkoutExercise {
   id: number;
   name: string;
   sets: number;
   repetitions: number[];
+  type: ExerciseType;
+  amounts: number[];
 }
 
 export interface WorkoutRecord {
@@ -123,6 +127,7 @@ export class WorkoutDatabaseService {
   async saveCompletedWorkout(newWorkout: NewCompletedWorkout): Promise<CompletedWorkoutRecord> {
     const completedWorkout: CompletedWorkoutRecord = {
       ...newWorkout,
+      exercises: this.normalizeExercises(newWorkout.exercises),
       id: Date.now(),
       completedAt: new Date().toISOString(),
     };
@@ -247,6 +252,8 @@ export class WorkoutDatabaseService {
         sets?: unknown;
         repetitions?: unknown;
         reps?: unknown;
+        type?: unknown;
+        amounts?: unknown;
       };
       const storedRepetitions = storedExercise.repetitions ?? storedExercise.reps;
       const repetitions = Array.isArray(storedRepetitions)
@@ -257,6 +264,10 @@ export class WorkoutDatabaseService {
         Array.isArray(storedRepetitions) ? repetitions.length || 3 : 3,
       );
       const lastRepetition = repetitions[repetitions.length - 1] ?? 10;
+      const type: ExerciseType = storedExercise.type === 'time' ? 'time' : 'weight';
+      const storedAmounts = Array.isArray(storedExercise.amounts)
+        ? storedExercise.amounts.map((value) => this.normalizeNonNegativeNumber(value, 0))
+        : [];
 
       return {
         ...exercise,
@@ -264,6 +275,11 @@ export class WorkoutDatabaseService {
         repetitions: Array.from(
           { length: sets },
           (_, index) => repetitions[index] ?? lastRepetition,
+        ),
+        type,
+        amounts: Array.from(
+          { length: sets },
+          (_, index) => storedAmounts[index] ?? 0,
         ),
       };
     });
@@ -276,6 +292,15 @@ export class WorkoutDatabaseService {
         ? Number(value)
         : NaN;
     return Number.isInteger(numberValue) && numberValue > 0 ? numberValue : fallback;
+  }
+
+  private normalizeNonNegativeNumber(value: unknown, fallback: number): number {
+    const numberValue = typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? Number(value)
+        : NaN;
+    return Number.isFinite(numberValue) && numberValue >= 0 ? numberValue : fallback;
   }
 
   private sortWorkouts(workouts: WorkoutRecord[]): WorkoutRecord[] {

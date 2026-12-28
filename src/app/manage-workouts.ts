@@ -1,6 +1,11 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { NewWorkout, WorkoutDatabaseService, WorkoutExercise } from './workout-database.service';
+import {
+  ExerciseType,
+  NewWorkout,
+  WorkoutDatabaseService,
+  WorkoutExercise,
+} from './workout-database.service';
 
 @Component({
   selector: 'app-manage-workouts',
@@ -16,6 +21,10 @@ export class ManageWorkouts implements OnInit {
   readonly editingExercises = signal<WorkoutExercise[]>([]);
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
+  readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
+    { value: 'weight', label: 'Weight' },
+    { value: 'time', label: 'Time' },
+  ];
   readonly isSaving = signal(false);
   readonly deletingWorkoutId = signal<number | null>(null);
   readonly errorMessage = signal('');
@@ -52,6 +61,8 @@ export class ManageWorkouts implements OnInit {
         name: `Exercise ${exerciseNumber}`,
         sets: 3,
         repetitions: [10, 10, 10],
+        type: 'weight',
+        amounts: [0, 0, 0],
       },
     ]);
   }
@@ -70,10 +81,15 @@ export class ManageWorkouts implements OnInit {
           ...exercise,
           sets: setCount,
           repetitions: this.resizeRepetitions(exercise.repetitions, setCount),
+          amounts: this.resizeAmounts(exercise.amounts, setCount),
         }
         : exercise,
       ),
     );
+  }
+
+  updateExerciseType(exerciseId: number, type: ExerciseType) {
+    this.updateExercise(exerciseId, { type });
   }
 
   updateSetRepetitions(exerciseId: number, setIndex: number, repetitions: string) {
@@ -84,6 +100,18 @@ export class ManageWorkouts implements OnInit {
         const updatedRepetitions = [...exercise.repetitions];
         updatedRepetitions[setIndex] = repetitionCount;
         return { ...exercise, repetitions: updatedRepetitions };
+      }),
+    );
+  }
+
+  updateSetAmount(exerciseId: number, setIndex: number, amount: string) {
+    const amountValue = Number(amount);
+    this.editingExercises.update((exercises) =>
+      exercises.map((exercise) => {
+        if (exercise.id !== exerciseId) return exercise;
+        const updatedAmounts = [...exercise.amounts];
+        updatedAmounts[setIndex] = Number.isFinite(amountValue) && amountValue >= 0 ? amountValue : 0;
+        return { ...exercise, amounts: updatedAmounts };
       }),
     );
   }
@@ -153,5 +181,9 @@ export class ManageWorkouts implements OnInit {
   private resizeRepetitions(repetitions: number[], setCount: number): number[] {
     const lastRepetition = repetitions[repetitions.length - 1] ?? 10;
     return Array.from({ length: setCount }, (_, index) => repetitions[index] ?? lastRepetition);
+  }
+
+  private resizeAmounts(amounts: number[], setCount: number): number[] {
+    return Array.from({ length: setCount }, (_, index) => amounts[index] ?? amounts[amounts.length - 1] ?? 0);
   }
 }

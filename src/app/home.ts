@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   CompletedWorkoutRecord,
+  ExerciseType,
   WorkoutBackup,
   WorkoutDatabaseService,
   WorkoutExercise,
@@ -51,6 +52,10 @@ export class Home implements OnInit {
   readonly completionError = signal('');
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
+  readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
+    { value: 'weight', label: 'Weight' },
+    { value: 'time', label: 'Time' },
+  ];
   readonly trendRanges: { value: TrendRange; label: string }[] = [
     { value: '1m', label: 'Last month' },
     { value: '6m', label: '6 months' },
@@ -67,6 +72,25 @@ export class Home implements OnInit {
     return workout ? { ...workout, exercises: this.activeExercises() } : undefined;
   });
   readonly changeLog: ChangeLogRelease[] = [
+    {
+      version: '1.2.2',
+      date: 'December 28, 2026',
+      changes: ['Made exercise names required when creating a workout.'],
+    },
+    {
+      version: '1.2.1',
+      date: 'December 28, 2026',
+      changes: ['Left new exercise names blank and reduced the exercise-name field font size in Create Workout.'],
+    },
+    {
+      version: '1.2.0',
+      date: 'December 28, 2026',
+      changes: [
+        'Added Weight and Time exercise types.',
+        'Added per-set kilograms or minutes alongside repetitions.',
+        'Spread set configuration into one row per set in Create Workout, Manage Workouts, and Start Workout.',
+      ],
+    },
     {
       version: '1.1.9',
       date: 'December 28, 2026',
@@ -316,9 +340,16 @@ export class Home implements OnInit {
           ...exercise,
           sets: setCount,
           repetitions: this.resizeRepetitions(exercise.repetitions, setCount),
+          amounts: this.resizeAmounts(exercise.amounts, setCount),
         }
         : exercise,
       ),
+    );
+  }
+
+  updateExerciseType(exerciseId: number, type: ExerciseType) {
+    this.activeExercises.update((exercises) =>
+      exercises.map((exercise) => exercise.id === exerciseId ? { ...exercise, type } : exercise),
     );
   }
 
@@ -330,6 +361,18 @@ export class Home implements OnInit {
         const updatedRepetitions = [...exercise.repetitions];
         updatedRepetitions[setIndex] = repetitionCount;
         return { ...exercise, repetitions: updatedRepetitions };
+      }),
+    );
+  }
+
+  updateSetAmount(exerciseId: number, setIndex: number, amount: string) {
+    const amountValue = Number(amount);
+    this.activeExercises.update((exercises) =>
+      exercises.map((exercise) => {
+        if (exercise.id !== exerciseId) return exercise;
+        const updatedAmounts = [...exercise.amounts];
+        updatedAmounts[setIndex] = Number.isFinite(amountValue) && amountValue >= 0 ? amountValue : 0;
+        return { ...exercise, amounts: updatedAmounts };
       }),
     );
   }
@@ -453,6 +496,10 @@ export class Home implements OnInit {
     return Array.from({ length: setCount }, (_, index) => repetitions[index] ?? lastRepetition);
   }
 
+  private resizeAmounts(amounts: number[], setCount: number): number[] {
+    return Array.from({ length: setCount }, (_, index) => amounts[index] ?? amounts[amounts.length - 1] ?? 0);
+  }
+
   private readBackup(parsedBackup: unknown): WorkoutBackup {
     if (!parsedBackup || typeof parsedBackup !== 'object') {
       throw new Error('Invalid backup');
@@ -519,6 +566,7 @@ export class Home implements OnInit {
       .filter((exercise) => exercise && Number.isInteger(exercise.id) && typeof exercise.name === 'string')
       .map((exercise) => ({
         ...exercise,
+        type: (exercise.type === 'time' ? 'time' : 'weight') as ExerciseType,
         sets: Number.isInteger(exercise.sets) && exercise.sets > 0 ? exercise.sets : 3,
         repetitions: Array.isArray(exercise.repetitions) && exercise.repetitions.length
           ? exercise.repetitions.map((repetitions) => Number.isInteger(repetitions) && repetitions > 0 ? repetitions : 10)
@@ -529,6 +577,12 @@ export class Home implements OnInit {
         repetitions: Array.from(
           { length: exercise.sets },
           (_, index) => exercise.repetitions[index] ?? exercise.repetitions[exercise.repetitions.length - 1] ?? 10,
+        ),
+        amounts: Array.from(
+          { length: exercise.sets },
+          (_, index) => Number.isFinite(exercise.amounts?.[index]) && (exercise.amounts?.[index] ?? 0) >= 0
+            ? exercise.amounts[index]
+            : 0,
         ),
       }));
   }

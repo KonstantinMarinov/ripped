@@ -164,16 +164,29 @@ input {
 
 .exercise-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(70px, 0.6fr);
+  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(75px, 0.6fr));
   gap: var(--space-tight);
   align-items: end;
 }
 
-.set-repetitions {
+.set-configuration {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(75px, 1fr));
   grid-column: 1 / -1;
   gap: var(--space-tight);
+}
+
+.set-row {
+  display: grid;
+  grid-template-columns: minmax(45px, 0.45fr) repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-tight);
+}
+
+.set-label {
+  padding-bottom: var(--space-tight);
+  color: var(--color-text-subtle);
+  font-size: 0.6875rem;
+  font-weight: 700;
 }
 
 .exercise-setting {

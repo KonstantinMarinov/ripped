@@ -79,7 +79,14 @@ describe('App', () => {
     workoutDatabase.workouts.set([{
       id: 1,
       name: 'Strength Day',
-      exercises: [{ id: 10, name: 'Squats', sets: 4, repetitions: [12, 10, 8, 6] }],
+      exercises: [{
+        id: 10,
+        name: 'Squats',
+        sets: 4,
+        repetitions: [12, 10, 8, 6],
+        type: 'weight',
+        amounts: [20, 20, 22.5, 22.5],
+      }],
       createdAt: '2026-12-28T08:00:00.000Z',
     }]);
     const fixture = TestBed.createComponent(Home);
@@ -95,13 +102,14 @@ describe('App', () => {
     const exerciseSettings = fixture.nativeElement.querySelectorAll<HTMLSelectElement>(
       '.active-exercise-settings select',
     );
-    expect(exerciseSettings[0].value).toBe('4');
-    expect(exerciseSettings[1].value).toBe('12');
-    expect(exerciseSettings[2].value).toBe('10');
-    expect(exerciseSettings[3].value).toBe('8');
-    expect(exerciseSettings[4].value).toBe('6');
-    exerciseSettings[2].value = '5';
-    exerciseSettings[2].dispatchEvent(new Event('change'));
+    expect(exerciseSettings[0].value).toBe('weight');
+    expect(exerciseSettings[1].value).toBe('4');
+    const repetitionSettings = fixture.nativeElement.querySelectorAll<HTMLSelectElement>(
+      '.active-set-row select',
+    );
+    expect([...repetitionSettings].map((select) => select.value)).toEqual(['12', '10', '8', '6']);
+    repetitionSettings[1].value = '5';
+    repetitionSettings[1].dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
     const exerciseButton = fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-exercise');
@@ -117,7 +125,7 @@ describe('App', () => {
     const historyEntry = fixture.nativeElement.querySelector<HTMLDetailsElement>('.history-entry');
     expect(historyEntry).toBeTruthy();
     expect(historyEntry.querySelector('.history-exercises li span')?.textContent?.trim()).toBe('Squats');
-    expect(historyEntry.querySelector('.exercise-prescription')?.textContent?.trim()).toBe('4 sets: 12 / 5 / 8 / 6 reps');
+    expect(historyEntry.querySelector('.exercise-prescription')?.textContent?.trim()).toBe('4 sets: 12 / 5 / 8 / 6 reps · 20 / 20 / 22.5 / 22.5 kg');
     expect(historyEntry.querySelector('.history-exercise-status')?.textContent?.trim()).toBe('Completed');
   });
 

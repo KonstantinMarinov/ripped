@@ -2,6 +2,26 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.2.2] - 2026-12-28
+
+### Changed
+
+- Made exercise names required when creating a workout.
+
+## [1.2.1] - 2026-12-28
+
+### Changed
+
+- Left new exercise names blank and reduced the exercise-name field font size in Create Workout.
+
+## [1.2.0] - 2026-12-28
+
+### Added
+
+- Added Weight and Time exercise types.
+- Added per-set kilograms or minutes alongside repetitions.
+- Spread set configuration into one row per set in Create Workout, Manage Workouts, and Start Workout.
+
 ## [1.1.9] - 2026-12-28
 
 ### Fixed
