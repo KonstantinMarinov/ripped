@@ -68,6 +68,26 @@ export class Home implements OnInit {
   });
   readonly changeLog: ChangeLogRelease[] = [
     {
+      version: '1.1.9',
+      date: 'December 28, 2026',
+      changes: ['Corrected the weekly trend marker shape in the responsive chart.'],
+    },
+    {
+      version: '1.1.8',
+      date: 'December 28, 2026',
+      changes: ['Improved the all-time trend display when records exist in only one week.'],
+    },
+    {
+      version: '1.1.7',
+      date: 'December 28, 2026',
+      changes: ['Set the workout trend default range to the last month.'],
+    },
+    {
+      version: '1.1.6',
+      date: 'December 28, 2026',
+      changes: ['Updated the workout trend to show all records by week with one visible point per week.'],
+    },
+    {
       version: '1.1.5',
       date: 'December 28, 2026',
       changes: ['Moved the Install app button to the top of the home screen.'],
@@ -204,7 +224,8 @@ export class Home implements OnInit {
   );
   readonly trendDirection = computed(() => {
     const trendWeeks = this.trendWeeks();
-    if (trendWeeks.length < 2 || !this.trendTotal()) return 'Waiting for more data';
+    if (!this.trendTotal()) return 'Waiting for more data';
+    if (trendWeeks.length < 2) return 'One week recorded';
 
     const midpoint = Math.ceil(trendWeeks.length / 2);
     const firstHalf = trendWeeks.slice(0, midpoint);

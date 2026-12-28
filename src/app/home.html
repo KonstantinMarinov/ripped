@@ -161,6 +161,16 @@
         aria-label="Completed workouts trend"
       >
         <polyline [attr.points]="trendChartPolyline()" />
+        @for (point of trendChartPoints(); track point.key) {
+          <ellipse
+            [attr.cx]="point.x"
+            [attr.cy]="point.y"
+            [attr.rx]="trendChartPoints().length === 1 ? 1.5 : 0.75"
+            [attr.ry]="trendChartPoints().length === 1 ? 4.5 : 2.25"
+          >
+            <title>{{ point.label }}: {{ point.count }} {{ point.count === 1 ? 'workout' : 'workouts' }}</title>
+          </ellipse>
+        }
       </svg>
     } @else {
       <div class="trend-empty">Complete a workout to start your weekly trend.</div>
@@ -253,5 +263,5 @@
     </div>
   }
 
-  <footer>Ripped В· v1.1.5</footer>
+  <footer>Ripped В· v1.1.8</footer>
 </main>

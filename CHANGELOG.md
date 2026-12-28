@@ -2,6 +2,30 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.1.9] - 2026-12-28
+
+### Fixed
+
+- Corrected the weekly trend marker shape in the responsive chart.
+
+## [1.1.8] - 2026-12-28
+
+### Changed
+
+- Improved the all-time trend display when records exist in only one week.
+
+## [1.1.7] - 2026-12-28
+
+### Changed
+
+- Set the workout trend default range to the last month.
+
+## [1.1.6] - 2026-12-28
+
+### Changed
+
+- Updated the workout trend to show all records by week with one visible point per week.
+
 ## [1.1.5] - 2026-12-28
 
 ### Changed

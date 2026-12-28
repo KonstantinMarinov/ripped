@@ -223,8 +223,8 @@
 .trend-range-selector {
   display: flex;
   gap: var(--space-hairline);
+  flex-wrap: wrap;
   margin-top: var(--space-regular);
-  overflow-x: auto;
   padding-bottom: var(--space-hairline);
 }
 
@@ -263,6 +263,13 @@
   vector-effect: non-scaling-stroke;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.trend-chart ellipse {
+  fill: var(--color-brand);
+  stroke: var(--color-white);
+  stroke-width: 0.75;
+  vector-effect: non-scaling-stroke;
 }
 
 .trend-empty {
