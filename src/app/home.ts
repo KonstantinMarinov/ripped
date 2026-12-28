@@ -73,6 +73,16 @@ export class Home implements OnInit {
   });
   readonly changeLog: ChangeLogRelease[] = [
     {
+      version: '1.2.4',
+      date: 'December 28, 2026',
+      changes: ['Matched the Install app button width to the other primary workout buttons.'],
+    },
+    {
+      version: '1.2.3',
+      date: 'December 28, 2026',
+      changes: ['Placed the Install app button directly above Start Workout.'],
+    },
+    {
       version: '1.2.2',
       date: 'December 28, 2026',
       changes: ['Made exercise names required when creating a workout.'],

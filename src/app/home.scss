@@ -73,7 +73,8 @@ h1 {
 }
 
 .install {
-  justify-self: center;
+  width: 100%;
+  align-self: stretch;
   padding: var(--space-tight) var(--space-regular);
   border: 1px solid var(--color-border-control);
   background: transparent;

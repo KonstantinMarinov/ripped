@@ -2,6 +2,18 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.2.4] - 2026-12-28
+
+### Changed
+
+- Matched the Install app button width to the other primary workout buttons.
+
+## [1.2.3] - 2026-12-28
+
+### Changed
+
+- Placed the Install app button directly above Start Workout.
+
 ## [1.2.2] - 2026-12-28
 
 ### Changed

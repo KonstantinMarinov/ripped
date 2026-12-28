@@ -10,11 +10,11 @@
     </svg>
   </header>
 
-  @if (installPrompt()) {
-    <button class="install" type="button" (click)="install()">Install app</button>
-  }
-
   <div class="workout-actions">
+    @if (installPrompt()) {
+      <button class="install" type="button" (click)="install()">Install app</button>
+    }
+
     @if (!workoutStartedAt()) {
       <button class="start-workout" type="button" (click)="startNewWorkout()">
         Start Workout
@@ -288,5 +288,5 @@
     </div>
   }
 
-  <footer>Ripped В· v1.2.2</footer>
+  <footer>Ripped В· v1.2.4</footer>
 </main>
