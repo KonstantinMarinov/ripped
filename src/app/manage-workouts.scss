@@ -50,6 +50,7 @@
 .cancel-button,
 .save-button,
 .delete-button,
+.add-workout,
 .add-exercise,
 .exercise-move,
 .remove-exercise {
@@ -60,26 +61,59 @@
 }
 
 .back-button,
-.cancel-button,
-.edit-button {
+.cancel-button {
   padding: var(--space-tight) var(--space-regular);
   background: transparent;
   color: var(--color-brand);
 }
 
-.save-button,
-.delete-button {
+.save-button {
   padding: var(--space-tight) var(--space-regular);
   color: var(--color-button-text);
 }
 
+.edit-button,
+.delete-button {
+  display: grid;
+  place-items: center;
+}
+
+.edit-button {
+  width: 36px;
+  height: 36px;
+  padding: var(--space-tight);
+  border: 1px solid var(--color-brand);
+  background: transparent;
+  color: var(--color-brand);
+}
+
+.delete-button {
+  width: 36px;
+  height: 36px;
+  padding: var(--space-tight);
+  background: var(--color-negative);
+  color: var(--color-button-text);
+}
+
+.edit-button .fa-solid,
+.delete-button .fa-solid {
+  font-size: 1rem;
+}
+
+.add-workout {
+  margin-bottom: var(--space-regular);
+  padding: var(--space-tight) var(--space-regular);
+  background: var(--color-accent);
+  color: var(--color-button-text);
+}
+
 .save-button { background: var(--color-accent); }
-.delete-button { background: var(--color-negative); }
 
 .save-button:hover { background: var(--color-brand); }
-.edit-button:hover,
+.add-workout:hover { background: var(--color-brand); }
 .cancel-button:hover,
 .back-button:hover { background: var(--color-field); }
+.edit-button:hover:not(:disabled) { background: var(--color-field); }
 .delete-button:hover { background: #934a38; }
 
 .workout-list {
@@ -157,16 +191,22 @@ input {
 
 .exercise-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-tight);
-  align-items: center;
 }
 
 .exercise-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(75px, 0.6fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px;
   gap: var(--space-tight);
   align-items: end;
+}
+
+.exercise-name-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-tight);
+  align-items: center;
 }
 
 .set-configuration {
@@ -180,6 +220,10 @@ input {
   grid-template-columns: minmax(45px, 0.45fr) repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: var(--space-tight);
+}
+
+.set-row.bodyweight-set-row {
+  grid-template-columns: minmax(45px, 0.45fr) minmax(0, 1fr);
 }
 
 .set-label {
@@ -209,6 +253,10 @@ select {
 .exercise-controls {
   display: flex;
   gap: var(--space-hairline);
+}
+
+.remove-exercise {
+  align-self: end;
 }
 
 .exercise-move,

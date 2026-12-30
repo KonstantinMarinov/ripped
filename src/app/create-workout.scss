@@ -2,31 +2,21 @@
   display: block;
 }
 
-.create-workout-page {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: var(--space-generous);
-}
-
-.create-workout-card {
-  width: min(520px, 100%);
-  padding: var(--space-spacious);
+.create-workout-form-card {
+  padding: var(--space-regular);
   border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: 0 18px 50px rgb(16 42 67 / 12%);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
 }
 
 .create-workout-heading {
-  margin-bottom: var(--space-spacious);
+  margin-bottom: var(--space-regular);
 }
 
-.create-workout-heading h1 {
-  margin: var(--space-tight) 0 0;
+.create-workout-heading h2 {
+  margin: 0;
   color: var(--color-ink);
-  font: 400 clamp(2rem, 8vw, 3rem) / 1 var(--font-display);
-  letter-spacing: -0.05em;
+  font-size: 1rem;
 }
 
 .create-workout-heading p {
@@ -60,32 +50,36 @@ input {
   font: inherit;
 }
 
+input::placeholder {
+  font-size: 0.875em;
+  font-style: italic;
+  font-weight: 400;
+}
+
 .exercise-section {
   display: grid;
   gap: var(--space-tight);
 }
 
-.exercise-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--color-ink);
+.exercise-template-picker {
+  display: grid;
+  gap: var(--space-tight);
 }
 
-.exercise-heading h2 {
-  margin: 0;
+.exercise-template-picker select,
+.exercise-template-picker option {
+  font-family: inherit;
   font-size: 0.8125rem;
 }
 
 .add-exercise {
-  width: 32px;
-  height: 32px;
+  justify-self: start;
+  padding: var(--space-tight) var(--space-regular);
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-small);
   background: var(--color-accent);
   color: var(--color-button-text);
-  font-size: 1.25rem;
-  line-height: 1;
+  font: 700 0.8125rem inherit;
   cursor: pointer;
 }
 
@@ -100,19 +94,25 @@ input {
 
 .exercise-row {
   display: grid;
+  gap: var(--space-tight);
+}
+
+.exercise-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4rem 30px 30px;
+  gap: var(--space-tight);
+  align-items: end;
+}
+
+.exercise-name-row {
+  display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-tight);
   align-items: center;
 }
 
-.exercise-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(75px, 0.6fr));
-  gap: var(--space-tight);
-  align-items: end;
-}
-
-.exercise-fields > input {
+.exercise-name-row > input {
   font-size: 0.875rem;
 }
 
@@ -127,6 +127,10 @@ input {
   grid-template-columns: minmax(45px, 0.45fr) repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: var(--space-tight);
+}
+
+.set-row.bodyweight-set-row {
+  grid-template-columns: minmax(45px, 0.45fr) minmax(0, 1fr);
 }
 
 .set-label {
@@ -158,7 +162,14 @@ select {
   gap: var(--space-hairline);
 }
 
-.exercise-move {
+.save-template,
+.remove-exercise {
+  align-self: end;
+}
+
+.exercise-move,
+.save-template,
+.remove-exercise {
   width: 30px;
   height: 30px;
   padding: 0;
@@ -171,7 +182,35 @@ select {
   cursor: pointer;
 }
 
+.save-template {
+  display: grid;
+  place-items: center;
+  color: var(--color-brand);
+}
+
+.save-template svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.remove-exercise {
+  color: var(--color-negative);
+}
+
 .exercise-move:hover:not(:disabled) {
+  background: var(--color-field);
+}
+
+.remove-exercise:hover {
+  background: var(--color-field);
+}
+
+.save-template:hover {
   background: var(--color-field);
 }
 

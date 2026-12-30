@@ -23,9 +23,9 @@
 
 .start-workout:focus-visible,
 .install:focus-visible,
-.create-workout:focus-visible,
 .workout-select:focus-visible,
 .manage-workouts:focus-visible,
+.manage-exercises:focus-visible,
 .complete-workout:focus-visible {
   outline: 3px solid rgb(77 142 220 / 45%);
   outline-offset: 3px;
@@ -96,6 +96,10 @@
   grid-template-columns: minmax(45px, 0.45fr) repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: var(--space-hairline);
+}
+
+.active-set-row.bodyweight-set-row {
+  grid-template-columns: minmax(45px, 0.45fr) minmax(0, 1fr);
 }
 
 .active-set-row .set-label {

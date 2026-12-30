@@ -83,22 +83,12 @@ h1 {
   cursor: pointer;
 }
 
-.create-workout {
-  width: 100%;
-  padding: var(--space-compact) var(--space-regular);
-  border: 0;
-  background: var(--color-accent);
-  color: var(--color-button-text);
-  font: 800 0.875rem inherit;
-  cursor: pointer;
-}
-
-.workout-select:hover,
-.create-workout:hover {
+.workout-select:hover {
   background: var(--color-brand);
 }
 
-.manage-workouts {
+.manage-workouts,
+.manage-exercises {
   justify-self: center;
   width: min(100%, 360px);
   padding: var(--space-tight) var(--space-regular);
@@ -109,6 +99,7 @@ h1 {
   cursor: pointer;
 }
 
-.manage-workouts:hover {
+.manage-workouts:hover,
+.manage-exercises:hover {
   background: var(--color-field);
 }

@@ -21,11 +21,13 @@
       </button>
     }
 
-    <button class="create-workout" type="button" (click)="openCreateWorkout()">Create Workout</button>
   </div>
 
   <button class="manage-workouts" type="button" (click)="openManageWorkouts()">
     Manage Workouts
+  </button>
+  <button class="manage-exercises" type="button" (click)="openManageExercises()">
+    Manage Exercises
   </button>
 
   @if (workoutStartedAt()) {
@@ -69,7 +71,7 @@
                         (change)="updateExerciseType(exercise.id, $any($event.target).value)"
                       >
                         @for (exerciseType of exerciseTypes; track exerciseType.value) {
-                          <option [value]="exerciseType.value">{{ exerciseType.label }}</option>
+                          <option [value]="exerciseType.value" [selected]="exerciseType.value === exercise.type">{{ exerciseType.label }}</option>
                         }
                       </select>
                     </label>
@@ -88,7 +90,7 @@
                     </label>
                     <div class="active-set-configuration" role="group" [attr.aria-label]="exercise.name + ' set configuration'">
                       @for (repetitions of exercise.repetitions; track $index; let setIndex = $index) {
-                        <div class="active-set-row">
+                        <div class="active-set-row" [class.bodyweight-set-row]="exercise.type === 'bodyweight'">
                           <span class="set-label">Set {{ setIndex + 1 }}</span>
                           <label>
                             <span>Reps</span>
@@ -99,22 +101,24 @@
                               (change)="updateSetRepetitions(exercise.id, setIndex, $any($event.target).value)"
                             >
                               @for (repetitionOption of repetitionOptions; track repetitionOption) {
-                                <option [value]="repetitionOption">{{ repetitionOption }}</option>
+                                <option [value]="repetitionOption" [selected]="repetitionOption === repetitions">{{ repetitionOption }}</option>
                               }
                             </select>
                           </label>
-                          <label>
-                            <span>{{ exercise.type === 'weight' ? 'Kilograms' : 'Minutes' }}</span>
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.5"
-                              [value]="exercise.amounts[setIndex]"
-                              [attr.aria-label]="exercise.name + ' set ' + (setIndex + 1) + ' ' + (exercise.type === 'weight' ? 'kilograms' : 'minutes')"
-                              [disabled]="isExerciseCompleted(exercise.id) || isCompletingWorkout()"
-                              (input)="updateSetAmount(exercise.id, setIndex, $any($event.target).value)"
-                            />
-                          </label>
+                          @if (exercise.type !== 'bodyweight') {
+                            <label>
+                              <span>{{ exercise.type === 'weight' ? 'Kilograms' : 'Minutes' }}</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.5"
+                                [value]="exercise.amounts[setIndex]"
+                                [attr.aria-label]="exercise.name + ' set ' + (setIndex + 1) + ' ' + (exercise.type === 'weight' ? 'kilograms' : 'minutes')"
+                                [disabled]="isExerciseCompleted(exercise.id) || isCompletingWorkout()"
+                                (input)="updateSetAmount(exercise.id, setIndex, $any($event.target).value)"
+                              />
+                            </label>
+                          }
                         </div>
                       }
                     </div>
@@ -269,7 +273,9 @@
                 @for (exercise of completedWorkout.exercises; track exercise.id) {
                   <li [class.history-exercise-completed]="completedWorkout.completedExerciseIds.includes(exercise.id)">
                     <span>{{ exercise.name }}</span>
-                    <span class="exercise-prescription">{{ exercise.sets }} sets: {{ exercise.repetitions.join(' / ') }} reps · {{ exercise.amounts.join(' / ') }} {{ exercise.type === 'weight' ? 'kg' : 'min' }}</span>
+                    <span class="exercise-prescription">
+                      {{ exercise.sets }} sets: {{ exercise.repetitions.join(' / ') }} reps{{ exercise.type === 'bodyweight' ? '' : ' · ' + exercise.amounts.join(' / ') + ' ' + (exercise.type === 'weight' ? 'kg' : 'min') }}
+                    </span>
                     <span class="history-exercise-status">
                       {{ completedWorkout.completedExerciseIds.includes(exercise.id) ? 'Completed' : 'Not completed' }}
                     </span>
@@ -315,5 +321,5 @@
     </div>
   }
 
-  <footer>Ripped В· v1.2.11</footer>
+  <footer>Ripped В· v1.3.0</footer>
 </main>

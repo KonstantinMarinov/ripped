@@ -2,6 +2,19 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.3.0] - 2026-12-30
+
+### Added
+
+- Added reusable exercise templates with Weight, Time, and Bodyweight types, editable defaults, and backup support.
+- Added Manage Exercises controls to create, edit, and delete templates.
+- Added template selection and template updates while creating workouts in Manage Workouts.
+
+### Changed
+
+- Moved workout creation from the home page into Manage Workouts and removed the standalone Create Workout route.
+- Improved mobile workout forms and standardized workout/exercise management actions with Font Awesome icons.
+
 ## [1.2.11] - 2026-12-28
 
 ### Changed

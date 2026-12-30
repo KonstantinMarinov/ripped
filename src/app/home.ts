@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import {
   CompletedWorkoutRecord,
   ExerciseType,
+  ExerciseTemplate,
   WorkoutBackup,
   WorkoutDatabaseService,
   WorkoutExercise,
@@ -40,6 +41,7 @@ interface TrendChartPoint extends TrendWeek {
 export class Home implements OnInit {
   private readonly router = inject(Router);
   private readonly workoutDatabase = inject(WorkoutDatabaseService);
+  readonly exerciseTemplates = this.workoutDatabase.exerciseTemplates;
   readonly workouts = this.workoutDatabase.workouts;
   readonly completedWorkouts = this.workoutDatabase.completedWorkouts;
   readonly isChangeLogOpen = signal(false);
@@ -55,6 +57,7 @@ export class Home implements OnInit {
   readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
     { value: 'weight', label: 'Weight' },
     { value: 'time', label: 'Time' },
+    { value: 'bodyweight', label: 'Bodyweight' },
   ];
   readonly trendRanges: { value: TrendRange; label: string }[] = [
     { value: '1m', label: 'Last month' },
@@ -81,6 +84,16 @@ export class Home implements OnInit {
     return workout ? { ...workout, exercises: this.activeExercises() } : undefined;
   });
   readonly changeLog: ChangeLogRelease[] = [
+    {
+      version: '1.3.0',
+      date: 'December 30, 2026',
+      changes: [
+        'Added reusable Weight, Time, and Bodyweight exercise templates with editable defaults and backup support.',
+        'Added template creation, editing, and deletion in Manage Exercises.',
+        'Moved workout creation into Manage Workouts, where saved templates can be added and updated.',
+        'Improved mobile workout forms and standardized management actions with Font Awesome icons.',
+      ],
+    },
     {
       version: '1.2.11',
       date: 'December 28, 2026',
@@ -332,14 +345,15 @@ export class Home implements OnInit {
     this.trendChartPoints().map((point) => `${point.x},${point.y}`).join(' '),
   );
 
-  openCreateWorkout() { this.router.navigate(['/create-workout']); }
-
   openManageWorkouts() { this.router.navigate(['/manage-workouts']); }
+
+  openManageExercises() { this.router.navigate(['/manage-exercises']); }
 
   exportData() {
     const backup: WorkoutBackup = {
       app: 'Ripped',
       exportedAt: new Date().toISOString(),
+      exerciseTemplates: this.exerciseTemplates(),
       workouts: this.workouts(),
       completedWorkouts: this.completedWorkouts(),
     };
@@ -363,6 +377,7 @@ export class Home implements OnInit {
       await this.workoutDatabase.importBackup(
         importedBackup.workouts,
         importedBackup.completedWorkouts,
+        importedBackup.exerciseTemplates,
       );
     } catch {
       window.alert('That file is not a valid Ripped backup.');
@@ -548,6 +563,7 @@ export class Home implements OnInit {
 
   ngOnInit() {
     void Promise.all([
+      this.workoutDatabase.loadExerciseTemplates(),
       this.workoutDatabase.loadWorkouts(),
       this.workoutDatabase.loadCompletedWorkouts(),
     ]).catch(() => undefined);
@@ -578,11 +594,12 @@ export class Home implements OnInit {
       throw new Error('Invalid backup');
     }
 
-    const backup = Array.isArray(parsedBackup)
-      ? { workouts: parsedBackup } as Partial<WorkoutBackup>
-      : parsedBackup as Partial<WorkoutBackup>;
+    const backup = parsedBackup as Partial<WorkoutBackup>;
     if (!Array.isArray(backup.workouts)
-      || (backup.completedWorkouts !== undefined && !Array.isArray(backup.completedWorkouts))) {
+      || !Array.isArray(backup.completedWorkouts)
+      || !Array.isArray(backup.exerciseTemplates)
+      || backup.app !== 'Ripped'
+      || typeof backup.exportedAt !== 'string') {
       throw new Error('Invalid backup');
     }
 
@@ -592,7 +609,7 @@ export class Home implements OnInit {
         ...workout,
         exercises: this.normalizeBackupExercises(workout.exercises),
       }));
-    const importedCompletedWorkouts = backup.completedWorkouts ?? [];
+    const importedCompletedWorkouts = backup.completedWorkouts;
     const completedWorkouts = importedCompletedWorkouts
       .filter((workout): workout is CompletedWorkoutRecord => this.isCompletedWorkoutRecord(workout))
       .map((workout) => ({
@@ -600,15 +617,25 @@ export class Home implements OnInit {
         exercises: this.normalizeBackupExercises(workout.exercises),
         completedExerciseIds: workout.completedExerciseIds.filter((id) => Number.isInteger(id)),
       }));
+    const importedExerciseTemplates = backup.exerciseTemplates
+      .filter((template): template is ExerciseTemplate => this.isExerciseTemplate(template));
+    const exerciseTemplates = importedExerciseTemplates.map((template) => ({
+      ...this.normalizeBackupExercises([template])[0],
+      createdAt: template.createdAt,
+    }));
 
     if (backup.workouts.length && !workouts.length) throw new Error('No valid workouts');
     if (importedCompletedWorkouts.length && !completedWorkouts.length) {
       throw new Error('No valid completed workouts');
     }
+    if (backup.exerciseTemplates.length && !exerciseTemplates.length) {
+      throw new Error('No valid exercise templates');
+    }
 
     return {
-      app: 'Ripped',
-      exportedAt: typeof backup.exportedAt === 'string' ? backup.exportedAt : new Date().toISOString(),
+      app: backup.app,
+      exportedAt: backup.exportedAt,
+      exerciseTemplates,
       workouts,
       completedWorkouts,
     };
@@ -634,17 +661,32 @@ export class Home implements OnInit {
       && typeof candidate.completedAt === 'string';
   }
 
+  private isExerciseTemplate(template: unknown): template is ExerciseTemplate {
+    if (!template || typeof template !== 'object') return false;
+    const candidate = template as Partial<ExerciseTemplate>;
+    return Number.isInteger(candidate.id)
+      && typeof candidate.name === 'string'
+      && typeof candidate.createdAt === 'string';
+  }
+
   private normalizeBackupExercises(exercises: WorkoutExercise[]): WorkoutExercise[] {
     return exercises
       .filter((exercise) => exercise && Number.isInteger(exercise.id) && typeof exercise.name === 'string')
-      .map((exercise) => ({
-        ...exercise,
-        type: (exercise.type === 'time' ? 'time' : 'weight') as ExerciseType,
-        sets: Number.isInteger(exercise.sets) && exercise.sets > 0 ? exercise.sets : 3,
-        repetitions: Array.isArray(exercise.repetitions) && exercise.repetitions.length
-          ? exercise.repetitions.map((repetitions) => Number.isInteger(repetitions) && repetitions > 0 ? repetitions : 10)
-          : [10, 10, 10],
-      }))
+      .map((exercise) => {
+        const type: ExerciseType = exercise.type === 'time'
+          ? 'time'
+          : exercise.type === 'bodyweight'
+            ? 'bodyweight'
+            : 'weight';
+        return {
+          ...exercise,
+          type,
+          sets: Number.isInteger(exercise.sets) && exercise.sets > 0 ? exercise.sets : 3,
+          repetitions: Array.isArray(exercise.repetitions) && exercise.repetitions.length
+            ? exercise.repetitions.map((repetitions) => Number.isInteger(repetitions) && repetitions > 0 ? repetitions : 10)
+            : [10, 10, 10],
+        };
+      })
       .map((exercise) => ({
         ...exercise,
         repetitions: Array.from(
@@ -653,7 +695,9 @@ export class Home implements OnInit {
         ),
         amounts: Array.from(
           { length: exercise.sets },
-          (_, index) => Number.isFinite(exercise.amounts?.[index]) && (exercise.amounts?.[index] ?? 0) >= 0
+          (_, index) => exercise.type !== 'bodyweight'
+            && Number.isFinite(exercise.amounts?.[index])
+            && (exercise.amounts?.[index] ?? 0) >= 0
             ? exercise.amounts[index]
             : 0,
         ),

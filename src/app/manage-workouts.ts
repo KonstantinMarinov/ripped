@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { CreateWorkout } from './create-workout';
 import {
   ExerciseType,
   NewWorkout,
@@ -9,6 +10,7 @@ import {
 
 @Component({
   selector: 'app-manage-workouts',
+  imports: [CreateWorkout],
   templateUrl: './manage-workouts.html',
   styleUrl: './manage-workouts.scss',
 })
@@ -19,11 +21,13 @@ export class ManageWorkouts implements OnInit {
   readonly editingWorkoutId = signal<number | null>(null);
   readonly editingName = signal('');
   readonly editingExercises = signal<WorkoutExercise[]>([]);
+  readonly isAddingWorkout = signal(false);
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
   readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
     { value: 'weight', label: 'Weight' },
     { value: 'time', label: 'Time' },
+    { value: 'bodyweight', label: 'Bodyweight' },
   ];
   readonly isSaving = signal(false);
   readonly deletingWorkoutId = signal<number | null>(null);
@@ -37,6 +41,19 @@ export class ManageWorkouts implements OnInit {
   }
 
   back() { this.router.navigate(['/']); }
+
+  startAddingWorkout() {
+    this.isAddingWorkout.set(true);
+    this.errorMessage.set('');
+  }
+
+  finishAddingWorkout() {
+    this.isAddingWorkout.set(false);
+  }
+
+  cancelAddingWorkout() {
+    this.isAddingWorkout.set(false);
+  }
 
   startEditing(workoutId: number) {
     const workout = this.workouts().find((candidate) => candidate.id === workoutId);

@@ -1,42 +1,77 @@
-import { Component, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { ExerciseType, WorkoutDatabaseService, WorkoutExercise } from './workout-database.service';
+import { Component, EventEmitter, OnInit, Output, signal } from '@angular/core';
+import {
+  ExerciseTemplate,
+  ExerciseType,
+  NewExerciseTemplate,
+  WorkoutDatabaseService,
+  WorkoutExercise,
+} from './workout-database.service';
 
 @Component({
   selector: 'app-create-workout',
   templateUrl: './create-workout.html',
   styleUrl: './create-workout.scss',
 })
-export class CreateWorkout {
+export class CreateWorkout implements OnInit {
+  @Output() readonly saved = new EventEmitter<void>();
+  @Output() readonly cancelled = new EventEmitter<void>();
   readonly workoutName = signal('');
   readonly exercises = signal<WorkoutExercise[]>([]);
+  readonly exerciseTemplates: WorkoutDatabaseService['exerciseTemplates'];
+  private readonly sourceTemplateIds = signal<Record<number, number>>({});
+  readonly isChoosingExercise = signal(false);
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
   readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
     { value: 'weight', label: 'Weight' },
     { value: 'time', label: 'Time' },
+    { value: 'bodyweight', label: 'Bodyweight' },
   ];
   readonly isSaving = signal(false);
   readonly errorMessage = signal('');
   private nextExerciseId = 0;
 
-  constructor(
-    private readonly router: Router,
-    private readonly workoutDatabase: WorkoutDatabaseService,
-  ) {}
+  constructor(private readonly workoutDatabase: WorkoutDatabaseService) {
+    this.exerciseTemplates = workoutDatabase.exerciseTemplates;
+  }
 
-  addExercise() {
+  ngOnInit() {
+    void this.workoutDatabase.loadExerciseTemplates().catch(() => {
+      this.errorMessage.set('Exercises could not be loaded.');
+    });
+  }
+
+  toggleExercisePicker() {
+    this.isChoosingExercise.update((isChoosing) => !isChoosing);
+  }
+
+  addExerciseFromTemplate(templateId: string) {
+    if (!templateId) return;
+    const templateIdNumber = Number(templateId);
+    const template = this.exerciseTemplates().find((candidate) => candidate.id === templateIdNumber);
+    if (!template) {
+      this.errorMessage.set('Choose an exercise from your library.');
+      return;
+    }
+
+    this.errorMessage.set('');
+    const exerciseId = Date.now() + this.nextExerciseId++;
     this.exercises.update((existingExercises) => [
       ...existingExercises,
       {
-        id: Date.now() + this.nextExerciseId++,
-        name: '',
-        sets: 3,
-        repetitions: [10, 10, 10],
-        type: 'weight',
-        amounts: [0, 0, 0],
+        id: exerciseId,
+        name: template.name,
+        sets: template.sets,
+        repetitions: [...template.repetitions],
+        type: template.type,
+        amounts: [...template.amounts],
       },
     ]);
+    this.sourceTemplateIds.update((templateIds) => ({
+      ...templateIds,
+      [exerciseId]: template.id,
+    }));
+    this.isChoosingExercise.set(false);
   }
 
   updateExerciseName(exerciseId: number, name: string) {
@@ -90,6 +125,49 @@ export class CreateWorkout {
     );
   }
 
+  removeExercise(exerciseId: number) {
+    this.exercises.update((existingExercises) =>
+      existingExercises.filter((exercise) => exercise.id !== exerciseId),
+    );
+    this.sourceTemplateIds.update((templateIds) => {
+      const updatedTemplateIds = { ...templateIds };
+      delete updatedTemplateIds[exerciseId];
+      return updatedTemplateIds;
+    });
+  }
+
+  async updateExerciseTemplate(exerciseId: number) {
+    const templateId = this.sourceTemplateIds()[exerciseId];
+    const exercise = this.exercises().find((candidate) => candidate.id === exerciseId);
+    const template = this.exerciseTemplates().find((candidate) => candidate.id === templateId);
+    if (!exercise || !template) {
+      this.errorMessage.set('The exercise template could not be found.');
+      return;
+    }
+
+    const changes: NewExerciseTemplate = {
+      name: exercise.name.trim(),
+      sets: exercise.sets,
+      repetitions: [...exercise.repetitions],
+      type: exercise.type,
+      amounts: exercise.type === 'bodyweight'
+        ? Array.from({ length: exercise.sets }, () => 0)
+        : [...exercise.amounts],
+    };
+    if (!changes.name) {
+      this.errorMessage.set('Enter an exercise name before updating its template.');
+      return;
+    }
+    if (!this.templateHasChanges(template, changes)) return;
+
+    this.errorMessage.set('');
+    try {
+      await this.workoutDatabase.updateExerciseTemplate(template.id, changes);
+    } catch {
+      this.errorMessage.set('The exercise template could not be updated. Please try again.');
+    }
+  }
+
   moveExercise(index: number, direction: -1 | 1) {
     const targetIndex = index + direction;
     const reorderedExercises = [...this.exercises()];
@@ -123,7 +201,7 @@ export class CreateWorkout {
           name: exercise.name.trim(),
         })),
       });
-      await this.router.navigate(['/']);
+      this.saved.emit();
     } catch {
       this.errorMessage.set('The workout could not be saved. Please try again.');
     } finally {
@@ -132,7 +210,7 @@ export class CreateWorkout {
   }
 
   cancel() {
-    this.router.navigate(['/']);
+    this.cancelled.emit();
   }
 
   private updateExercise(
@@ -149,6 +227,22 @@ export class CreateWorkout {
   private resizeRepetitions(repetitions: number[], setCount: number): number[] {
     const lastRepetition = repetitions[repetitions.length - 1] ?? 10;
     return Array.from({ length: setCount }, (_, index) => repetitions[index] ?? lastRepetition);
+  }
+
+  private templateHasChanges(
+    template: ExerciseTemplate,
+    changes: NewExerciseTemplate,
+  ): boolean {
+    return template.name !== changes.name
+      || template.sets !== changes.sets
+      || template.type !== changes.type
+      || !this.arraysEqual(template.repetitions, changes.repetitions)
+      || !this.arraysEqual(template.amounts, changes.amounts);
+  }
+
+  private arraysEqual(first: number[], second: number[]): boolean {
+    return first.length === second.length
+      && first.every((value, index) => value === second[index]);
   }
 
   private resizeAmounts(amounts: number[], setCount: number): number[] {

@@ -1,9 +1,25 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
 import { Home } from './home';
 import { WorkoutDatabaseService } from './workout-database.service';
+
+function queryElement<T extends Element>(
+  fixture: { nativeElement: unknown },
+  selector: string,
+): T {
+  const element = (fixture.nativeElement as HTMLElement).querySelector<T>(selector);
+  if (!element) throw new Error(`Expected element not found: ${selector}`);
+  return element;
+}
+
+function queryElements<T extends Element>(
+  fixture: { nativeElement: unknown },
+  selector: string,
+): NodeListOf<T> {
+  return (fixture.nativeElement as HTMLElement).querySelectorAll<T>(selector);
+}
 
 describe('App', () => {
   beforeEach(async () => {
@@ -11,6 +27,14 @@ describe('App', () => {
       imports: [App, Home],
       providers: [provideRouter(routes)],
     }).compileComponents();
+
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    workoutDatabase.exerciseTemplates.set([]);
+    workoutDatabase.workouts.set([]);
+    workoutDatabase.completedWorkouts.set([]);
+    workoutDatabase.loadExerciseTemplates = async () => {};
+    workoutDatabase.loadWorkouts = async () => {};
+    workoutDatabase.loadCompletedWorkouts = async () => {};
   });
 
   it('should create the app', () => {
@@ -30,7 +54,7 @@ describe('App', () => {
     expect(compiled.querySelector('.workout-select')).toBeNull();
     expect(compiled.querySelector('.workout-trend')).toBeTruthy();
     expect(compiled.querySelectorAll<HTMLButtonElement>('.trend-range-selector button').length).toBe(4);
-    expect(compiled.querySelector('.trend-chart')?.getAttribute('viewBox')).toBe('0 0 100 100');
+    expect(compiled.querySelector('.trend-empty')).toBeTruthy();
     expect(compiled.querySelector('.trend-chart-scroll')).toBeNull();
     expect(compiled.querySelector('.workout-history')).toBeTruthy();
     expect(compiled.querySelector('.history-empty')?.textContent).toContain('Completed workouts will appear here');
@@ -39,10 +63,10 @@ describe('App', () => {
   it('reveals the workout selector after starting', () => {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
-    fixture.nativeElement.querySelector<HTMLButtonElement>('.start-workout')?.click();
+    queryElement<HTMLButtonElement>(fixture, '.start-workout').click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.selected-workout .workout-select')).toBeTruthy();
-    const options = [...fixture.nativeElement.querySelectorAll<HTMLOptionElement>('.workout-select option')]
+    expect(queryElement<HTMLElement>(fixture, '.selected-workout .workout-select')).toBeTruthy();
+    const options = [...queryElements<HTMLOptionElement>(fixture, '.workout-select option')]
       .map((option) => ({ value: option.value, label: option.textContent?.trim() }));
 
     expect(options).toEqual([
@@ -54,18 +78,18 @@ describe('App', () => {
   it('shows the selected workout, allows completion, and adds it to history', async () => {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
-    fixture.nativeElement.querySelector<HTMLButtonElement>('.start-workout')?.click();
+    queryElement<HTMLButtonElement>(fixture, '.start-workout').click();
     fixture.detectChanges();
 
-    const workoutSelect = fixture.nativeElement.querySelector<HTMLSelectElement>('.workout-select');
+    const workoutSelect = queryElement<HTMLSelectElement>(fixture, '.workout-select');
     workoutSelect.value = 'freeform';
     workoutSelect.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.selected-workout h2')?.textContent?.trim()).toBe('Freeform');
-    expect(fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-workout')).toBeTruthy();
+    expect(queryElement<HTMLElement>(fixture, '.selected-workout h2').textContent?.trim()).toBe('Freeform');
+    expect(queryElement<HTMLButtonElement>(fixture, '.complete-workout')).toBeTruthy();
 
-    fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-workout')?.click();
+    queryElement<HTMLButtonElement>(fixture, '.complete-workout').click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.workout-select')).toBeNull();
@@ -91,60 +115,344 @@ describe('App', () => {
     }]);
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
-    fixture.nativeElement.querySelector<HTMLButtonElement>('.start-workout')?.click();
+    queryElement<HTMLButtonElement>(fixture, '.start-workout').click();
     fixture.detectChanges();
 
-    const workoutSelect = fixture.nativeElement.querySelector<HTMLSelectElement>('.workout-select');
+    const workoutSelect = queryElement<HTMLSelectElement>(fixture, '.workout-select');
     workoutSelect.value = '1';
     workoutSelect.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    const exerciseSettings = fixture.nativeElement.querySelectorAll<HTMLSelectElement>(
+    const exerciseSettings = queryElements<HTMLSelectElement>(
+      fixture,
       '.active-exercise-settings select',
     );
     expect(exerciseSettings[0].value).toBe('weight');
     expect(exerciseSettings[1].value).toBe('4');
-    const repetitionSettings = fixture.nativeElement.querySelectorAll<HTMLSelectElement>(
+    const repetitionSettings = queryElements<HTMLSelectElement>(
+      fixture,
       '.active-set-row select',
     );
+    expect(fixture.componentInstance.activeExercises()[0].repetitions).toEqual([12, 10, 8, 6]);
     expect([...repetitionSettings].map((select) => select.value)).toEqual(['12', '10', '8', '6']);
     repetitionSettings[1].value = '5';
     repetitionSettings[1].dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    const exerciseButton = fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-exercise');
+    const exerciseButton = queryElement<HTMLButtonElement>(fixture, '.complete-exercise');
     exerciseButton?.click();
     fixture.detectChanges();
     expect(exerciseButton?.disabled).toBe(true);
     expect(exerciseButton?.textContent?.trim()).toBe('Completed');
 
-    fixture.nativeElement.querySelector<HTMLButtonElement>('.complete-workout')?.click();
+    queryElement<HTMLButtonElement>(fixture, '.complete-workout').click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const historyEntry = fixture.nativeElement.querySelector<HTMLDetailsElement>('.history-entry');
-    expect(historyEntry).toBeTruthy();
+    const historyEntry = queryElement<HTMLDetailsElement>(fixture, '.history-entry');
     expect(historyEntry.querySelector('.history-exercises li span')?.textContent?.trim()).toBe('Squats');
     expect(historyEntry.querySelector('.exercise-prescription')?.textContent?.trim()).toBe('4 sets: 12 / 5 / 8 / 6 reps · 20 / 20 / 22.5 / 22.5 kg');
     expect(historyEntry.querySelector('.history-exercise-status')?.textContent?.trim()).toBe('Completed');
   });
 
-  it('opens the Create Workout page', async () => {
+  it('opens the Add Workout form from Manage Workouts', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-workouts');
     fixture.detectChanges();
-    fixture.nativeElement.querySelector<HTMLButtonElement>('.create-workout')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.add-workout').click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.create-workout-form-card')).toBeTruthy();
+    queryElement<HTMLButtonElement>(fixture, '.add-exercise').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.exercise-template-picker')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No exercise templates yet.');
+  });
+
+  it('renders accessible icon actions for each workout', async () => {
+    TestBed.inject(WorkoutDatabaseService).workouts.set([{
+      id: 321,
+      name: 'Strength Day',
+      exercises: [],
+      createdAt: '2026-12-30T00:00:00.000Z',
+    }]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-workouts');
+    fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.create-workout-page')).toBeTruthy();
+    const editButton = queryElement<HTMLButtonElement>(fixture, '.edit-button');
+    const deleteButton = queryElement<HTMLButtonElement>(fixture, '.delete-button');
+    expect(editButton.getAttribute('aria-label')).toBe('Edit Strength Day');
+    expect(editButton.querySelector('.fa-pen-to-square')).toBeTruthy();
+    expect(editButton.textContent?.trim()).toBe('');
+    expect(deleteButton.getAttribute('aria-label')).toBe('Delete Strength Day');
+    expect(deleteButton.querySelector('.fa-trash-can')).toBeTruthy();
+    expect(deleteButton.textContent?.trim()).toBe('');
+  });
+
+  it('adds a saved exercise to a workout with copied defaults', async () => {
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    workoutDatabase.exerciseTemplates.set([{
+      id: 900,
+      name: 'Bench press',
+      sets: 2,
+      repetitions: [8, 10],
+      type: 'weight',
+      amounts: [20, 25],
+      createdAt: '2026-12-30T00:00:00.000Z',
+    }]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-workouts');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.add-workout').click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.exercise-template-picker')).toBeNull();
+    queryElement<HTMLButtonElement>(fixture, '.add-exercise').click();
+    fixture.detectChanges();
+
+    const templateSelect = queryElement<HTMLSelectElement>(fixture, '.exercise-template-picker select');
+    templateSelect.value = '900';
+    templateSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.exercise-template-picker')).toBeNull();
+    expect(queryElement<HTMLButtonElement>(fixture, '.remove-exercise').parentElement)
+      .toBe(queryElement<HTMLElement>(fixture, '.exercise-fields'));
+    expect(queryElement<HTMLInputElement>(fixture, '.exercise-row .exercise-name-row > input').value)
+      .toBe('Bench press');
+    const exerciseSettings = queryElements<HTMLSelectElement>(
+      fixture,
+      '.exercise-row .exercise-fields select',
+    );
+    expect([...exerciseSettings].map((select) => select.value)).toEqual(['weight', '2', '8', '10']);
+    expect([...queryElements<HTMLInputElement>(fixture, '.exercise-row input[type="number"]')]
+      .map((input) => input.value)).toEqual(['20', '25']);
+
+    const originalTemplate = workoutDatabase.exerciseTemplates()[0];
+    const templateSaveButton = queryElement<HTMLButtonElement>(fixture, '.save-template');
+    expect(templateSaveButton.disabled).toBe(false);
+    templateSaveButton.click();
+    await fixture.whenStable();
+    expect(workoutDatabase.exerciseTemplates()[0]).toBe(originalTemplate);
+
+    const repetitionSelect = exerciseSettings[2];
+    repetitionSelect.value = '6';
+    repetitionSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(workoutDatabase.exerciseTemplates()[0].repetitions).toEqual([8, 10]);
+
+    const exerciseNameInput = queryElement<HTMLInputElement>(
+      fixture,
+      '.exercise-row .exercise-name-row > input',
+    );
+    exerciseNameInput.value = 'Incline bench press';
+    exerciseNameInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.save-template').click();
+    await fixture.whenStable();
+
+    expect(workoutDatabase.exerciseTemplates()[0].name).toBe('Incline bench press');
+    expect(workoutDatabase.exerciseTemplates()[0].repetitions).toEqual([6, 10]);
+    expect(workoutDatabase.exerciseTemplates()[0].createdAt).toBe(originalTemplate.createdAt);
+
+    queryElement<HTMLButtonElement>(fixture, '.remove-exercise').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.exercise-row')).toBeNull();
+    expect(workoutDatabase.exerciseTemplates()).toHaveLength(1);
+  });
+
+  it('opens the Manage Exercises page', async () => {
+    const fixture = TestBed.createComponent(App);
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    compiled.querySelector<HTMLButtonElement>('.manage-exercises')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.manage-exercises-page')).toBeTruthy();
+    expect(compiled.querySelector('#manage-exercises-title')?.textContent?.trim())
+      .toBe('Manage Exercises');
+  });
+
+  it('saves an exercise template with its type and default set values', async () => {
+    const fixture = TestBed.createComponent(App);
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    compiled.querySelector<HTMLButtonElement>('.manage-exercises')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    compiled.querySelector<HTMLButtonElement>('.add-exercise')?.click();
+    fixture.detectChanges();
+
+    const nameInput = compiled.querySelector<HTMLInputElement>('.exercise-form input[type="text"]');
+    const typeSelect = compiled.querySelector<HTMLSelectElement>('.exercise-form select');
+    const amountInput = compiled.querySelector<HTMLInputElement>('.exercise-form input[type="number"]');
+    if (!nameInput || !typeSelect || !amountInput) {
+      throw new Error('Exercise form fields were not rendered.');
+    }
+
+    nameInput.value = 'Plank';
+    nameInput.dispatchEvent(new Event('input'));
+    typeSelect.value = 'time';
+    typeSelect.dispatchEvent(new Event('change'));
+    amountInput.value = '1.5';
+    amountInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.exercise-form')?.textContent).toContain('Minutes');
+
+    compiled.querySelector<HTMLButtonElement>('.save-button')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const exerciseTemplate = TestBed.inject(WorkoutDatabaseService).exerciseTemplates()[0];
+    expect(exerciseTemplate.name).toBe('Plank');
+    expect(exerciseTemplate.type).toBe('time');
+    expect(exerciseTemplate.sets).toBe(1);
+    expect(exerciseTemplate.repetitions).toEqual([10]);
+    expect(exerciseTemplate.amounts[0]).toBe(1.5);
+    expect(compiled.querySelector('.exercise-template-card h3')?.textContent?.trim()).toBe('Plank');
+  });
+
+  it('saves bodyweight exercise templates without an amount field', async () => {
+    const fixture = TestBed.createComponent(App);
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    queryElement<HTMLButtonElement>(fixture, '.manage-exercises').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.add-exercise').click();
+    fixture.detectChanges();
+
+    const nameInput = queryElement<HTMLInputElement>(fixture, '.exercise-form input[type="text"]');
+    nameInput.value = 'Push-ups';
+    nameInput.dispatchEvent(new Event('input'));
+
+    const typeSelect = queryElement<HTMLSelectElement>(fixture, '.exercise-form select');
+    expect([...typeSelect.options].map((option) => option.textContent?.trim())).toContain('Bodyweight');
+    typeSelect.value = 'bodyweight';
+    typeSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(compiled.querySelector('.exercise-form input[type="number"]')).toBeNull();
+
+    queryElement<HTMLButtonElement>(fixture, '.save-button').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const exerciseTemplate = TestBed.inject(WorkoutDatabaseService).exerciseTemplates()[0];
+    expect(exerciseTemplate.type).toBe('bodyweight');
+    expect(exerciseTemplate.amounts).toEqual([0]);
+    expect(compiled.querySelector('.exercise-type')?.textContent?.trim()).toBe('Bodyweight');
+  });
+
+  it('edits an exercise template with accessible Font Awesome actions', async () => {
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    const template = {
+      id: 456,
+      name: 'Bench Press',
+      sets: 2,
+      repetitions: [8, 10],
+      type: 'weight' as const,
+      amounts: [20, 25],
+      createdAt: '2026-12-30T00:00:00.000Z',
+    };
+    workoutDatabase.exerciseTemplates.set([template]);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-exercises');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const editButton = queryElement<HTMLButtonElement>(fixture, '.edit-exercise');
+    const deleteButton = queryElement<HTMLButtonElement>(fixture, '.delete-exercise');
+    expect(editButton.getAttribute('aria-label')).toBe('Edit Bench Press');
+    expect(editButton.querySelector('.fa-pen-to-square')).toBeTruthy();
+    expect(deleteButton.getAttribute('aria-label')).toBe('Delete Bench Press');
+    expect(deleteButton.querySelector('.fa-trash-can')).toBeTruthy();
+
+    editButton.click();
+    fixture.detectChanges();
+    const nameInput = queryElement<HTMLInputElement>(fixture, '.exercise-form input[type="text"]');
+    nameInput.value = 'Incline Press';
+    nameInput.dispatchEvent(new Event('input'));
+    queryElement<HTMLButtonElement>(fixture, '.exercise-form .save-button').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(workoutDatabase.exerciseTemplates()[0].name).toBe('Incline Press');
+    expect(workoutDatabase.exerciseTemplates()[0].createdAt).toBe(template.createdAt);
+  });
+
+  it('deletes an exercise template after confirmation', async () => {
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    const template = {
+      id: 321,
+      name: 'Old exercise',
+      sets: 1,
+      repetitions: [10],
+      type: 'bodyweight' as const,
+      amounts: [0],
+      createdAt: '2026-12-30T00:00:00.000Z',
+    };
+    workoutDatabase.exerciseTemplates.set([template]);
+
+    const fixture = TestBed.createComponent(App);
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-exercises');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const originalConfirm = window.confirm;
+    window.confirm = () => true;
+    try {
+      queryElement<HTMLButtonElement>(fixture, '.delete-exercise').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    } finally {
+      window.confirm = originalConfirm;
+    }
+
+    expect(workoutDatabase.exerciseTemplates()).toEqual([]);
+    expect(compiled.querySelector('.empty-exercises')?.textContent).toContain('No exercises');
   });
 
   it('starts a new workout when the button is clicked', () => {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector<HTMLButtonElement>('.start-workout');
+    const button = queryElement<HTMLButtonElement>(fixture, '.start-workout');
 
     button.click();
     fixture.detectChanges();
@@ -190,6 +498,6 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(compiled.querySelector('.change-log-release')?.textContent).toContain('v1.0.3');
+    expect(compiled.querySelector('.change-log-release')?.textContent).toContain('v1.3.0');
   });
 });

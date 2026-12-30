@@ -1,0 +1,153 @@
+<main class="manage-exercises-page">
+  <section class="manage-exercises-card" aria-labelledby="manage-exercises-title">
+    <div class="manage-exercises-heading">
+      <div>
+        <div class="app-name">Ripped</div>
+        <h1 id="manage-exercises-title">Manage Exercises</h1>
+        <p>Create reusable exercises with default workout targets.</p>
+      </div>
+      <button class="back-button" type="button" (click)="back()">Back</button>
+    </div>
+
+    @if (errorMessage()) {
+      <p class="form-error" role="alert">{{ errorMessage() }}</p>
+    }
+
+    <div class="exercise-library-heading">
+      <button
+        class="add-exercise"
+        type="button"
+        [disabled]="isAddingExercise()"
+        (click)="startAddingExercise()"
+      >
+        Add Exercise
+      </button>
+    </div>
+
+    @if (isAddingExercise()) {
+      <form class="exercise-form" (submit)="saveExercise($event)" novalidate>
+        <h2>{{ editingExerciseId() === null ? 'Add Exercise' : 'Edit Exercise' }}</h2>
+        <label>
+          <span>Exercise name</span>
+          <input
+            type="text"
+            required
+            maxlength="80"
+            autocomplete="off"
+            [value]="exerciseDraft().name"
+            (input)="updateExerciseName($any($event.target).value)"
+          />
+        </label>
+
+        <div class="exercise-fields">
+          <label class="exercise-setting">
+            <span>Type</span>
+            <select
+              [value]="exerciseDraft().type"
+              (change)="updateExerciseType($any($event.target).value)"
+            >
+              @for (exerciseType of exerciseTypes; track exerciseType.value) {
+                <option [value]="exerciseType.value" [selected]="exerciseType.value === exerciseDraft().type">{{ exerciseType.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="exercise-setting">
+            <span>Sets</span>
+            <select
+              [value]="exerciseDraft().sets"
+              (change)="updateExerciseSets($any($event.target).value)"
+            >
+              @for (sets of setOptions; track sets) {
+                <option [value]="sets" [selected]="sets === exerciseDraft().sets">{{ sets }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="set-configuration" role="group" [attr.aria-label]="exerciseDraft().name + ' set defaults'">
+          @for (repetitions of exerciseDraft().repetitions; track $index; let setIndex = $index) {
+            <div class="set-row" [class.bodyweight-set-row]="exerciseDraft().type === 'bodyweight'">
+              <span class="set-label">Set {{ setIndex + 1 }}</span>
+              <label class="exercise-setting">
+                <span>Reps</span>
+                <select
+                  [value]="repetitions"
+                  [attr.aria-label]="'Set ' + (setIndex + 1) + ' repetitions'"
+                  (change)="updateSetRepetitions(setIndex, $any($event.target).value)"
+                >
+                  @for (repetitionOption of repetitionOptions; track repetitionOption) {
+                    <option [value]="repetitionOption" [selected]="repetitionOption === repetitions">{{ repetitionOption }}</option>
+                  }
+                </select>
+              </label>
+              @if (exerciseDraft().type !== 'bodyweight') {
+                <label class="exercise-setting">
+                  <span>{{ exerciseDraft().type === 'weight' ? 'Kilograms' : 'Minutes' }}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    [value]="exerciseDraft().amounts[setIndex]"
+                    [attr.aria-label]="'Set ' + (setIndex + 1) + ' ' + (exerciseDraft().type === 'weight' ? 'kilograms' : 'minutes')"
+                    (input)="updateSetAmount(setIndex, $any($event.target).value)"
+                  />
+                </label>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="exercise-form-actions">
+          <button class="cancel-button" type="button" [disabled]="isSaving()" (click)="cancelAddingExercise()">
+            Cancel
+          </button>
+          <button class="save-button" type="submit" [disabled]="isSaving()">
+            {{ isSaving() ? 'Saving…' : editingExerciseId() === null ? 'Save Exercise' : 'Save changes' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (exerciseTemplates().length) {
+      <div class="exercise-template-list">
+        @for (template of exerciseTemplates(); track template.id) {
+          <article class="exercise-template-card">
+            <div class="exercise-template-heading">
+              <div>
+                <h3>{{ template.name }}</h3>
+                <span class="exercise-type">
+                  {{ template.type === 'weight' ? 'Weight' : template.type === 'time' ? 'Time' : 'Bodyweight' }}
+                </span>
+              </div>
+              <div class="exercise-template-actions">
+                <button
+                  class="edit-exercise"
+                  type="button"
+                  [disabled]="isAddingExercise() || deletingExerciseId() !== null"
+                  [attr.aria-label]="'Edit ' + template.name"
+                  [attr.title]="'Edit ' + template.name"
+                  (click)="startEditingExercise(template)"
+                >
+                  <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+                <button
+                  class="delete-exercise"
+                  type="button"
+                  [disabled]="isAddingExercise() || deletingExerciseId() !== null"
+                  [attr.aria-label]="(deletingExerciseId() === template.id ? 'Deleting ' : 'Delete ') + template.name"
+                  [attr.title]="'Delete ' + template.name"
+                  (click)="deleteExerciseTemplate(template.id)"
+                >
+                  <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+            <p>{{ formatExerciseTemplate(template) }}</p>
+          </article>
+        }
+      </div>
+    } @else {
+      <p class="empty-exercises">No exercises have been added yet.</p>
+    }
+  </section>
+</main>

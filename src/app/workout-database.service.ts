@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-export type ExerciseType = 'weight' | 'time';
+export type ExerciseType = 'weight' | 'time' | 'bodyweight';
 
 export interface WorkoutExercise {
   id: number;
@@ -10,6 +10,12 @@ export interface WorkoutExercise {
   type: ExerciseType;
   amounts: number[];
 }
+
+export interface ExerciseTemplate extends WorkoutExercise {
+  createdAt: string;
+}
+
+export type NewExerciseTemplate = Omit<ExerciseTemplate, 'id' | 'createdAt'>;
 
 export interface WorkoutRecord {
   id: number;
@@ -34,6 +40,7 @@ export type NewCompletedWorkout = Omit<CompletedWorkoutRecord, 'id' | 'completed
 export interface WorkoutBackup {
   app: 'Ripped';
   exportedAt: string;
+  exerciseTemplates: ExerciseTemplate[];
   workouts: WorkoutRecord[];
   completedWorkouts: CompletedWorkoutRecord[];
 }
@@ -41,10 +48,37 @@ export interface WorkoutBackup {
 @Injectable({ providedIn: 'root' })
 export class WorkoutDatabaseService {
   private readonly databaseName = 'ripped';
-  private readonly databaseVersion = 5;
+  private readonly databaseVersion = 6;
   private databasePromise?: Promise<IDBDatabase>;
+  readonly exerciseTemplates = signal<ExerciseTemplate[]>([]);
   readonly workouts = signal<WorkoutRecord[]>([]);
   readonly completedWorkouts = signal<CompletedWorkoutRecord[]>([]);
+
+  async loadExerciseTemplates(): Promise<void> {
+    if (typeof indexedDB === 'undefined') return;
+
+    const database = await this.openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const request = database.transaction('exerciseTemplates', 'readonly')
+        .objectStore('exerciseTemplates')
+        .getAll();
+      request.onsuccess = async () => {
+        const storedTemplates = request.result as ExerciseTemplate[];
+        const normalizedTemplates = storedTemplates.map((template) => ({
+          ...this.normalizeExercises([template])[0],
+          createdAt: template.createdAt,
+        }));
+        this.exerciseTemplates.set(this.sortExerciseTemplates(normalizedTemplates));
+        try {
+          await this.persistNormalizedExerciseTemplates(storedTemplates, normalizedTemplates);
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
 
   async loadWorkouts(): Promise<void> {
     if (typeof indexedDB === 'undefined') return;
@@ -101,6 +135,63 @@ export class WorkoutDatabaseService {
       };
       request.onerror = () => reject(request.error);
     });
+  }
+
+  async saveExerciseTemplate(newTemplate: NewExerciseTemplate): Promise<ExerciseTemplate> {
+    const id = Date.now();
+    const [normalizedExercise] = this.normalizeExercises([{ ...newTemplate, id }]);
+    const template: ExerciseTemplate = {
+      ...normalizedExercise,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (typeof indexedDB === 'undefined') {
+      this.exerciseTemplates.update((existingTemplates) => [template, ...existingTemplates]);
+      return template;
+    }
+
+    const database = await this.openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('exerciseTemplates', 'readwrite');
+      transaction.objectStore('exerciseTemplates').put(template);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error('Exercise save was aborted.'));
+    });
+
+    this.exerciseTemplates.update((existingTemplates) => [template, ...existingTemplates]);
+    return template;
+  }
+
+  async updateExerciseTemplate(
+    templateId: number,
+    changes: NewExerciseTemplate,
+  ): Promise<ExerciseTemplate> {
+    const existingTemplate = this.exerciseTemplates().find((template) => template.id === templateId);
+    if (!existingTemplate) throw new Error('Exercise template not found.');
+
+    const [normalizedExercise] = this.normalizeExercises([{ ...changes, id: templateId }]);
+    const updatedTemplate: ExerciseTemplate = {
+      ...normalizedExercise,
+      id: templateId,
+      createdAt: existingTemplate.createdAt,
+    };
+
+    if (typeof indexedDB !== 'undefined') {
+      const database = await this.openDatabase();
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction('exerciseTemplates', 'readwrite');
+        transaction.objectStore('exerciseTemplates').put(updatedTemplate);
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error ?? new Error('Exercise update was aborted.'));
+      });
+    }
+
+    this.exerciseTemplates.update((existingTemplates) =>
+      existingTemplates.map((template) => template.id === templateId ? updatedTemplate : template),
+    );
+    return updatedTemplate;
   }
 
   async saveWorkout(newWorkout: NewWorkout): Promise<WorkoutRecord> {
@@ -166,6 +257,23 @@ export class WorkoutDatabaseService {
     );
   }
 
+  async deleteExerciseTemplate(templateId: number): Promise<void> {
+    if (typeof indexedDB !== 'undefined') {
+      const database = await this.openDatabase();
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction('exerciseTemplates', 'readwrite');
+        transaction.objectStore('exerciseTemplates').delete(templateId);
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error ?? new Error('Exercise deletion was aborted.'));
+      });
+    }
+
+    this.exerciseTemplates.update((existingTemplates) =>
+      existingTemplates.filter((template) => template.id !== templateId),
+    );
+  }
+
   async updateWorkout(workoutId: number, changes: NewWorkout): Promise<WorkoutRecord> {
     const existingWorkout = this.workouts().find((workout) => workout.id === workoutId);
     if (!existingWorkout) throw new Error('Workout not found.');
@@ -192,7 +300,11 @@ export class WorkoutDatabaseService {
     return updatedWorkout;
   }
 
-  async importBackup(workouts: WorkoutRecord[], completedWorkouts: CompletedWorkoutRecord[]): Promise<void> {
+  async importBackup(
+    workouts: WorkoutRecord[],
+    completedWorkouts: CompletedWorkoutRecord[],
+    exerciseTemplates: ExerciseTemplate[],
+  ): Promise<void> {
     if (typeof indexedDB === 'undefined') {
       this.workouts.update((existingWorkouts) => {
         const mergedWorkouts = new Map(existingWorkouts.map((workout) => [workout.id, workout]));
@@ -204,23 +316,37 @@ export class WorkoutDatabaseService {
         completedWorkouts.forEach((workout) => mergedWorkouts.set(workout.id, workout));
         return this.sortCompletedWorkouts([...mergedWorkouts.values()]);
       });
+      this.exerciseTemplates.update((existingTemplates) => {
+        const mergedTemplates = new Map(existingTemplates.map((template) => [template.id, template]));
+        exerciseTemplates.forEach((template) => mergedTemplates.set(template.id, template));
+        return this.sortExerciseTemplates([...mergedTemplates.values()]);
+      });
       return;
     }
 
     const database = await this.openDatabase();
 
     await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(['workouts', 'completedWorkouts'], 'readwrite');
+      const transaction = database.transaction(
+        ['workouts', 'completedWorkouts', 'exerciseTemplates'],
+        'readwrite',
+      );
       const workoutsStore = transaction.objectStore('workouts');
       const completedWorkoutsStore = transaction.objectStore('completedWorkouts');
+      const exerciseTemplatesStore = transaction.objectStore('exerciseTemplates');
       workouts.forEach((workout) => workoutsStore.put(workout));
       completedWorkouts.forEach((workout) => completedWorkoutsStore.put(workout));
+      exerciseTemplates.forEach((template) => exerciseTemplatesStore.put(template));
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error ?? new Error('Backup import was aborted.'));
     });
 
-    await Promise.all([this.loadWorkouts(), this.loadCompletedWorkouts()]);
+    await Promise.all([
+      this.loadExerciseTemplates(),
+      this.loadWorkouts(),
+      this.loadCompletedWorkouts(),
+    ]);
   }
 
   private openDatabase(): Promise<IDBDatabase> {
@@ -235,6 +361,9 @@ export class WorkoutDatabaseService {
         }
         if (!database.objectStoreNames.contains('completedWorkouts')) {
           database.createObjectStore('completedWorkouts', { keyPath: 'id' });
+        }
+        if (!database.objectStoreNames.contains('exerciseTemplates')) {
+          database.createObjectStore('exerciseTemplates', { keyPath: 'id' });
         }
       };
       request.onsuccess = () => resolve(request.result);
@@ -264,7 +393,11 @@ export class WorkoutDatabaseService {
         Array.isArray(storedRepetitions) ? repetitions.length || 3 : 3,
       );
       const lastRepetition = repetitions[repetitions.length - 1] ?? 10;
-      const type: ExerciseType = storedExercise.type === 'time' ? 'time' : 'weight';
+      const type: ExerciseType = storedExercise.type === 'time'
+        ? 'time'
+        : storedExercise.type === 'bodyweight'
+          ? 'bodyweight'
+          : 'weight';
       const storedAmounts = Array.isArray(storedExercise.amounts)
         ? storedExercise.amounts.map((value) => this.normalizeNonNegativeNumber(value, 0))
         : [];
@@ -279,7 +412,7 @@ export class WorkoutDatabaseService {
         type,
         amounts: Array.from(
           { length: sets },
-          (_, index) => storedAmounts[index] ?? 0,
+          (_, index) => type === 'bodyweight' ? 0 : storedAmounts[index] ?? 0,
         ),
       };
     });
@@ -313,6 +446,30 @@ export class WorkoutDatabaseService {
     return workouts.sort((firstWorkout, secondWorkout) =>
       secondWorkout.completedAt.localeCompare(firstWorkout.completedAt),
     );
+  }
+
+  private sortExerciseTemplates(templates: ExerciseTemplate[]): ExerciseTemplate[] {
+    return templates.sort((firstTemplate, secondTemplate) =>
+      secondTemplate.createdAt.localeCompare(firstTemplate.createdAt),
+    );
+  }
+
+  private async persistNormalizedExerciseTemplates(
+    storedTemplates: ExerciseTemplate[],
+    normalizedTemplates: ExerciseTemplate[],
+  ): Promise<void> {
+    if (!normalizedTemplates.some((template, index) =>
+      JSON.stringify(template) !== JSON.stringify(storedTemplates[index]),
+    )) return;
+
+    const database = await this.openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction('exerciseTemplates', 'readwrite');
+      normalizedTemplates.forEach((template) => transaction.objectStore('exerciseTemplates').put(template));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error('Exercise migration was aborted.'));
+    });
   }
 
   private async persistNormalizedWorkouts(
