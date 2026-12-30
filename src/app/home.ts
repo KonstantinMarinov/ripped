@@ -85,6 +85,11 @@ export class Home implements OnInit {
   });
   readonly changeLog: ChangeLogRelease[] = [
     {
+      version: '1.3.1',
+      date: 'December 30, 2026',
+      changes: ['Replaced the malformed Change Log back button glyph with a Font Awesome arrow icon.'],
+    },
+    {
       version: '1.3.0',
       date: 'December 30, 2026',
       changes: [

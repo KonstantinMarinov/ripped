@@ -2,6 +2,12 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.3.1] - 2026-12-30
+
+### Fixed
+
+- Replaced the malformed Change Log back button glyph with a Font Awesome arrow icon.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added

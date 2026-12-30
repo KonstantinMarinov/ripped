@@ -60,6 +60,24 @@ describe('App', () => {
     expect(compiled.querySelector('.history-empty')?.textContent).toContain('Completed workouts will appear here');
   });
 
+  it('uses a Font Awesome back button to close the change log', () => {
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+
+    const changeLogButton = [...queryElements<HTMLButtonElement>(fixture, '.data-tools .data-button')]
+      .find((button) => button.textContent?.trim() === 'Change Log');
+    changeLogButton?.click();
+    fixture.detectChanges();
+
+    const backButton = queryElement<HTMLButtonElement>(fixture, '.change-log-heading button');
+    expect(backButton.getAttribute('aria-label')).toBe('Back from change log');
+    expect(backButton.querySelector('.fa-arrow-left')).toBeTruthy();
+
+    backButton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('reveals the workout selector after starting', () => {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
@@ -498,6 +516,6 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(compiled.querySelector('.change-log-release')?.textContent).toContain('v1.3.0');
+    expect(compiled.querySelector('.change-log-release')?.textContent).toContain('v1.3.1');
   });
 });

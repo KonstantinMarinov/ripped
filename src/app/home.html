@@ -304,7 +304,9 @@
       >
         <div class="change-log-heading">
           <h2 id="change-log-title">Change Log</h2>
-          <button type="button" aria-label="Close change log" (click)="closeChangeLog()">Г—</button>
+          <button type="button" aria-label="Back from change log" (click)="closeChangeLog()">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          </button>
         </div>
         @for (release of changeLog; track release.version) {
           <article class="change-log-release">
@@ -321,5 +323,5 @@
     </div>
   }
 
-  <footer>Ripped В· v1.3.0</footer>
+  <footer>Ripped В· v1.3.1</footer>
 </main>
