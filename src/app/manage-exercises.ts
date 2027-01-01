@@ -36,6 +36,14 @@ export class ManageExercises implements OnInit {
     { value: 'bodyweight', label: 'Bodyweight' },
   ];
 
+  hasTemplatesOfType(type: ExerciseType) {
+    return this.exerciseTemplates().some((template) => template.type === type);
+  }
+
+  templatesOfType(type: ExerciseType) {
+    return this.exerciseTemplates().filter((template) => template.type === type);
+  }
+
   ngOnInit() {
     void this.workoutDatabase.loadExerciseTemplates().catch(() => {
       this.errorMessage.set('Exercises could not be loaded.');

@@ -1,5 +1,6 @@
-import { Component, EventEmitter, OnInit, Output, signal } from '@angular/core';
+import { Component, EventEmitter, OnInit, Output, computed, signal } from '@angular/core';
 import {
+  DuplicateWorkoutNameError,
   ExerciseTemplate,
   ExerciseType,
   NewExerciseTemplate,
@@ -18,6 +19,13 @@ export class CreateWorkout implements OnInit {
   readonly workoutName = signal('');
   readonly exercises = signal<WorkoutExercise[]>([]);
   readonly exerciseTemplates: WorkoutDatabaseService['exerciseTemplates'];
+  readonly exerciseSearch = signal('');
+  readonly filteredExerciseTemplates = computed(() => {
+    const query = this.exerciseSearch().trim().toLowerCase();
+    return this.exerciseTemplates().filter((template) =>
+      template.name.toLowerCase().includes(query),
+    );
+  });
   private readonly sourceTemplateIds = signal<Record<number, number>>({});
   readonly isChoosingExercise = signal(false);
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
@@ -31,6 +39,18 @@ export class CreateWorkout implements OnInit {
   readonly errorMessage = signal('');
   private nextExerciseId = 0;
 
+  hasExercisesOfType(type: ExerciseType) {
+    return this.exercises().some((exercise) => exercise.type === type);
+  }
+
+  exercisesOfType(type: ExerciseType) {
+    return this.exercises().filter((exercise) => exercise.type === type);
+  }
+
+  exercisePosition(exerciseId: number) {
+    return this.exercises().findIndex((exercise) => exercise.id === exerciseId);
+  }
+
   constructor(private readonly workoutDatabase: WorkoutDatabaseService) {
     this.exerciseTemplates = workoutDatabase.exerciseTemplates;
   }
@@ -43,12 +63,11 @@ export class CreateWorkout implements OnInit {
 
   toggleExercisePicker() {
     this.isChoosingExercise.update((isChoosing) => !isChoosing);
+    this.exerciseSearch.set('');
   }
 
-  addExerciseFromTemplate(templateId: string) {
-    if (!templateId) return;
-    const templateIdNumber = Number(templateId);
-    const template = this.exerciseTemplates().find((candidate) => candidate.id === templateIdNumber);
+  addExerciseFromTemplate(templateId: number) {
+    const template = this.exerciseTemplates().find((candidate) => candidate.id === templateId);
     if (!template) {
       this.errorMessage.set('Choose an exercise from your library.');
       return;
@@ -72,6 +91,7 @@ export class CreateWorkout implements OnInit {
       [exerciseId]: template.id,
     }));
     this.isChoosingExercise.set(false);
+    this.exerciseSearch.set('');
   }
 
   updateExerciseName(exerciseId: number, name: string) {
@@ -168,10 +188,25 @@ export class CreateWorkout implements OnInit {
     }
   }
 
-  moveExercise(index: number, direction: -1 | 1) {
-    const targetIndex = index + direction;
+  canMoveExercise(exerciseId: number, direction: -1 | 1) {
+    const exercise = this.exercises().find((candidate) => candidate.id === exerciseId);
+    if (!exercise) return false;
+    const group = this.exercises().filter((candidate) => candidate.type === exercise.type);
+    const groupIndex = group.findIndex((candidate) => candidate.id === exerciseId);
+    return groupIndex + direction >= 0 && groupIndex + direction < group.length;
+  }
+
+  moveExercise(exerciseId: number, direction: -1 | 1) {
     const reorderedExercises = [...this.exercises()];
-    if (targetIndex < 0 || targetIndex >= reorderedExercises.length) return;
+    const index = reorderedExercises.findIndex((exercise) => exercise.id === exerciseId);
+    if (index < 0) return;
+    const type = reorderedExercises[index].type;
+    const groupIndices = reorderedExercises
+      .map((exercise, exerciseIndex) => exercise.type === type ? exerciseIndex : -1)
+      .filter((exerciseIndex) => exerciseIndex !== -1);
+    const groupPosition = groupIndices.indexOf(index);
+    const targetIndex = groupIndices[groupPosition + direction];
+    if (targetIndex === undefined) return;
     [reorderedExercises[index], reorderedExercises[targetIndex]] = [
       reorderedExercises[targetIndex],
       reorderedExercises[index],
@@ -181,6 +216,7 @@ export class CreateWorkout implements OnInit {
 
   async save(event: SubmitEvent) {
     event.preventDefault();
+    if (this.isSaving()) return;
     const name = this.workoutName().trim();
     if (!name) {
       this.errorMessage.set('Enter a workout name.');
@@ -202,8 +238,10 @@ export class CreateWorkout implements OnInit {
         })),
       });
       this.saved.emit();
-    } catch {
-      this.errorMessage.set('The workout could not be saved. Please try again.');
+    } catch (error) {
+      this.errorMessage.set(error instanceof DuplicateWorkoutNameError
+        ? error.message
+        : 'The workout could not be saved. Please try again.');
     } finally {
       this.isSaving.set(false);
     }

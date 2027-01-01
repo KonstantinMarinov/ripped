@@ -2,6 +2,20 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.3.2] - 2027-01-01
+
+### Added
+
+- Added searchable workout and exercise pickers and expandable exercise categories by type.
+
+### Changed
+
+- Replaced management-screen Back labels with accessible arrow icons and improved category headers.
+
+### Fixed
+
+- Prevented creating or renaming workouts with duplicate names.
+
 ## [1.3.1] - 2026-12-30
 
 ### Fixed

@@ -1,7 +1,9 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { CHANGE_LOG } from './change-log.const';
 import {
   CompletedWorkoutRecord,
+  CompletedWorkoutSet,
   ExerciseType,
   ExerciseTemplate,
   WorkoutBackup,
@@ -12,12 +14,6 @@ import {
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
-}
-
-interface ChangeLogRelease {
-  version: string;
-  date: string;
-  changes: string[];
 }
 
 type TrendRange = '1m' | '6m' | '1y' | 'custom';
@@ -43,13 +39,22 @@ export class Home implements OnInit {
   private readonly workoutDatabase = inject(WorkoutDatabaseService);
   readonly exerciseTemplates = this.workoutDatabase.exerciseTemplates;
   readonly workouts = this.workoutDatabase.workouts;
+  readonly workoutSearch = signal('');
+  readonly filteredWorkouts = computed(() => {
+    const query = this.workoutSearch().trim().toLowerCase();
+    return this.workouts().filter((workout) =>
+      workout.name.toLowerCase().includes(query),
+    );
+  });
   readonly completedWorkouts = this.workoutDatabase.completedWorkouts;
   readonly isChangeLogOpen = signal(false);
   readonly installPrompt = signal<BeforeInstallPromptEvent | null>(null);
+  readonly isWorkoutSelectionOpen = signal(false);
   readonly workoutStartedAt = signal('');
   readonly selectedWorkoutId = signal('');
   readonly activeExercises = signal<WorkoutExercise[]>([]);
   readonly completedExerciseIds = signal<number[]>([]);
+  readonly completedSets = signal<CompletedWorkoutSet[]>([]);
   readonly isCompletingWorkout = signal(false);
   readonly completionError = signal('');
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
@@ -77,243 +82,16 @@ export class Home implements OnInit {
   });
   readonly selectedWorkout = computed(() => {
     const workoutId = this.selectedWorkoutId();
-    if (workoutId === 'freeform') {
-      return { name: 'Freeform', exercises: [] };
-    }
     const workout = this.workouts().find((candidate) => String(candidate.id) === workoutId);
     return workout ? { ...workout, exercises: this.activeExercises() } : undefined;
   });
-  readonly changeLog: ChangeLogRelease[] = [
-    {
-      version: '1.3.1',
-      date: 'December 30, 2026',
-      changes: ['Replaced the malformed Change Log back button glyph with a Font Awesome arrow icon.'],
-    },
-    {
-      version: '1.3.0',
-      date: 'December 30, 2026',
-      changes: [
-        'Added reusable Weight, Time, and Bodyweight exercise templates with editable defaults and backup support.',
-        'Added template creation, editing, and deletion in Manage Exercises.',
-        'Moved workout creation into Manage Workouts, where saved templates can be added and updated.',
-        'Improved mobile workout forms and standardized management actions with Font Awesome icons.',
-      ],
-    },
-    {
-      version: '1.2.11',
-      date: 'December 28, 2026',
-      changes: ['Reduced the spacing between trend chart range options.'],
-    },
-    {
-      version: '1.2.10',
-      date: 'December 28, 2026',
-      changes: ['Matched Import data typography exactly to the Export data and Change Log buttons.'],
-    },
-    {
-      version: '1.2.9',
-      date: 'December 28, 2026',
-      changes: ['Standardized backup action font size and button height so Import data matches the other actions.'],
-    },
-    {
-      version: '1.2.8',
-      date: 'December 28, 2026',
-      changes: ['Increased mobile control typography and prevented trend labels from being squeezed.'],
-    },
-    {
-      version: '1.2.7',
-      date: 'December 28, 2026',
-      changes: ['Increased utility and trend control font sizes for clearer, more consistent reading on phone screens.'],
-    },
-    {
-      version: '1.2.6',
-      date: 'December 28, 2026',
-      changes: ['Kept trend range and backup action options on a single row on narrow phone screens.'],
-    },
-    {
-      version: '1.2.5',
-      date: 'December 28, 2026',
-      changes: ['Replaced the All-time trend option with a Custom date-range option.'],
-    },
-    {
-      version: '1.2.4',
-      date: 'December 28, 2026',
-      changes: ['Matched the Install app button width to the other primary workout buttons.'],
-    },
-    {
-      version: '1.2.3',
-      date: 'December 28, 2026',
-      changes: ['Placed the Install app button directly above Start Workout.'],
-    },
-    {
-      version: '1.2.2',
-      date: 'December 28, 2026',
-      changes: ['Made exercise names required when creating a workout.'],
-    },
-    {
-      version: '1.2.1',
-      date: 'December 28, 2026',
-      changes: ['Left new exercise names blank and reduced the exercise-name field font size in Create Workout.'],
-    },
-    {
-      version: '1.2.0',
-      date: 'December 28, 2026',
-      changes: [
-        'Added Weight and Time exercise types.',
-        'Added per-set kilograms or minutes alongside repetitions.',
-        'Spread set configuration into one row per set in Create Workout, Manage Workouts, and Start Workout.',
-      ],
-    },
-    {
-      version: '1.1.9',
-      date: 'December 28, 2026',
-      changes: ['Corrected the weekly trend marker shape in the responsive chart.'],
-    },
-    {
-      version: '1.1.8',
-      date: 'December 28, 2026',
-      changes: ['Improved the all-time trend display when records exist in only one week.'],
-    },
-    {
-      version: '1.1.7',
-      date: 'December 28, 2026',
-      changes: ['Set the workout trend default range to the last month.'],
-    },
-    {
-      version: '1.1.6',
-      date: 'December 28, 2026',
-      changes: ['Updated the workout trend to show all records by week with one visible point per week.'],
-    },
-    {
-      version: '1.1.5',
-      date: 'December 28, 2026',
-      changes: ['Moved the Install app button to the top of the home screen.'],
-    },
-    {
-      version: '1.1.4',
-      date: 'December 28, 2026',
-      changes: ['Replaced the unclear header image with a recognizable dumbbell icon beside the Ripped headline.'],
-    },
-    {
-      version: '1.1.3',
-      date: 'December 28, 2026',
-      changes: ['Simplified the home header to the Ripped headline and added the fitness app icon.'],
-    },
-    {
-      version: '1.1.2',
-      date: 'December 28, 2026',
-      changes: ['Matched the backup section width and square corners to the other home sections.'],
-    },
-    {
-      version: '1.1.1',
-      date: 'December 28, 2026',
-      changes: ['Refined the backup controls layout to keep the description and actions clear on small screens.'],
-    },
-    {
-      version: '1.1.0',
-      date: 'December 28, 2026',
-      changes: ['Added JSON export and import for backing up workout templates and workout history.'],
-    },
-    {
-      version: '1.0.16',
-      date: 'December 28, 2026',
-      changes: ['Fixed workout selectors displaying the first option instead of saved targets.'],
-    },
-    {
-      version: '1.0.15',
-      date: 'December 28, 2026',
-      changes: ['Fixed Start Workout so saved set and repetition targets are preserved.'],
-    },
-    {
-      version: '1.0.14',
-      date: 'December 28, 2026',
-      changes: ['Renamed the IndexedDB database from ontrack to ripped.'],
-    },
-    {
-      version: '1.0.13',
-      date: 'December 28, 2026',
-      changes: ['Start Workout now initializes each exercise from the saved sets and per-set repetitions.'],
-    },
-    {
-      version: '1.0.12',
-      date: 'December 28, 2026',
-      changes: [
-        'Added individual repetition selectors for every set in Create Workout, Manage Workouts, and Start Workout.',
-        'Migrated existing single-repetition exercise records to per-set repetition arrays.',
-      ],
-    },
-    {
-      version: '1.0.11',
-      date: 'December 28, 2026',
-      changes: [
-        'Added editable set and repetition targets to exercises in the Start Workout flow.',
-        'Saved adjusted targets to completed workout history.',
-      ],
-    },
-    {
-      version: '1.0.10',
-      date: 'December 28, 2026',
-      changes: [
-        'Added per-exercise set and repetition targets to workout records and workout management forms.',
-        'Displayed set and repetition targets in active workouts and workout history.',
-      ],
-    },
-    {
-      version: '1.0.9',
-      date: 'December 28, 2026',
-      changes: ['Simplified the workout trend chart to a responsive line chart without weekly scrolling.'],
-    },
-    {
-      version: '1.0.8',
-      date: 'December 28, 2026',
-      changes: ['Added a weekly workout trend chart with selectable time ranges.'],
-    },
-    {
-      version: '1.0.7',
-      date: 'December 28, 2026',
-      changes: ['Added completed exercise status to expandable workout history entries.'],
-    },
-    {
-      version: '1.0.6',
-      date: 'December 28, 2026',
-      changes: ['Added per-exercise completion controls and expandable workout history entries.'],
-    },
-    {
-      version: '1.0.5',
-      date: 'December 28, 2026',
-      changes: ['Placed workout history below the active workout form.'],
-    },
-    {
-      version: '1.0.4',
-      date: 'December 28, 2026',
-      changes: ['Added a workout history that records completed workouts on the home page.'],
-    },
-    {
-      version: '1.0.3',
-      date: 'December 28, 2026',
-      changes: ['Moved workout selection into the active workout exercise form.'],
-    },
-    {
-      version: '1.0.2',
-      date: 'December 28, 2026',
-      changes: ['Added a Start to Select workout flow with exercise details and workout completion.'],
-    },
-    {
-      version: '1.0.1',
-      date: 'December 28, 2026',
-      changes: [
-        'Added the Start new workout button and active workout status.',
-        'Added the built-in Freeform workout option; other workout options can be supplied by the local database.',
-        'Added a Create Workout page with editable, reorderable exercises saved to the local database.',
-        'Added a Manage Workouts page for editing and deleting created workouts.',
-        'Optimized the home controls for a phone-friendly vertical layout.',
-      ],
-    },
-    {
-      version: '1.0.0',
-      date: 'December 28, 2026',
-      changes: ['Initial Ripped fitness app release.'],
-    },
-  ];
+  hasExercisesOfType(exercises: WorkoutExercise[], type: ExerciseType) {
+    return exercises.some((exercise) => exercise.type === type);
+  }
+  exercisesOfType(exercises: WorkoutExercise[], type: ExerciseType) {
+    return exercises.filter((exercise) => exercise.type === type);
+  }
+  readonly changeLog = CHANGE_LOG;
   readonly trendWeeks = computed(() => this.buildTrendWeeks());
   readonly trendTotal = computed(() =>
     this.trendWeeks().reduce((total, trendWeek) => total + trendWeek.count, 0),
@@ -392,19 +170,29 @@ export class Home implements OnInit {
   }
 
   startNewWorkout() {
+    this.isWorkoutSelectionOpen.set(true);
     this.selectedWorkoutId.set('');
+    this.workoutSearch.set('');
     this.activeExercises.set([]);
     this.completedExerciseIds.set([]);
-    this.workoutStartedAt.set(
-      new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date()),
-    );
+    this.completedSets.set([]);
+    this.workoutStartedAt.set('');
   }
 
-  selectWorkout(workoutId: string) {
-    const workout = this.workouts().find((candidate) => String(candidate.id) === workoutId);
+  selectWorkout(workoutId: number) {
+    const workout = this.workouts().find((candidate) => candidate.id === workoutId);
     this.activeExercises.set(workout ? workout.exercises.map((exercise) => ({ ...exercise })) : []);
     this.completedExerciseIds.set([]);
-    this.selectedWorkoutId.set(workoutId);
+    this.completedSets.set([]);
+    this.selectedWorkoutId.set(workout ? String(workout.id) : '');
+    this.workoutSearch.set('');
+    if (workout && !this.workoutStartedAt()) {
+      this.workoutStartedAt.set(
+        new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date()),
+      );
+    } else if (!workout) {
+      this.workoutStartedAt.set('');
+    }
   }
 
   updateExerciseSets(exerciseId: number, sets: string) {
@@ -420,6 +208,10 @@ export class Home implements OnInit {
         : exercise,
       ),
     );
+    this.completedSets.update((completedSets) =>
+      completedSets.filter((set) => set.exerciseId !== exerciseId || set.setIndex < setCount),
+    );
+    this.syncExerciseCompletion(exerciseId);
   }
 
   updateExerciseType(exerciseId: number, type: ExerciseType) {
@@ -464,16 +256,40 @@ export class Home implements OnInit {
     this.customTrendEnd.set(end);
   }
 
-  completeExercise(exerciseId: number) {
-    this.completedExerciseIds.update((completedExerciseIds) =>
-      completedExerciseIds.includes(exerciseId)
-        ? completedExerciseIds
-        : [...completedExerciseIds, exerciseId],
+  completeSet(exerciseId: number, setIndex: number) {
+    const exercise = this.activeExercises().find((item) => item.id === exerciseId);
+    if (!exercise || setIndex < 0 || setIndex >= exercise.sets || this.isCompletingWorkout()) return;
+
+    this.completedSets.update((completedSets) =>
+      completedSets.some((set) => set.exerciseId === exerciseId && set.setIndex === setIndex)
+        ? completedSets
+        : [...completedSets, { exerciseId, setIndex }],
     );
+    this.syncExerciseCompletion(exerciseId);
+  }
+
+  isSetCompleted(exerciseId: number, setIndex: number) {
+    return this.completedSets().some((set) =>
+      set.exerciseId === exerciseId && set.setIndex === setIndex,
+    );
+  }
+
+  hasCompletedSet(exerciseId: number) {
+    return this.completedSets().some((set) => set.exerciseId === exerciseId);
   }
 
   isExerciseCompleted(exerciseId: number) {
     return this.completedExerciseIds().includes(exerciseId);
+  }
+
+  isHistorySetCompleted(workout: CompletedWorkoutRecord, exerciseId: number, setIndex: number) {
+    return workout.completedSets.some((set) =>
+      set.exerciseId === exerciseId && set.setIndex === setIndex,
+    );
+  }
+
+  completedSetCount(workout: CompletedWorkoutRecord, exerciseId: number) {
+    return workout.completedSets.filter((set) => set.exerciseId === exerciseId).length;
   }
 
   async completeWorkout() {
@@ -488,10 +304,13 @@ export class Home implements OnInit {
         name: workout.name,
         exercises: workout.exercises,
         completedExerciseIds: this.completedExerciseIds(),
+        completedSets: this.completedSets(),
       });
       this.selectedWorkoutId.set('');
       this.activeExercises.set([]);
       this.completedExerciseIds.set([]);
+      this.completedSets.set([]);
+      this.isWorkoutSelectionOpen.set(false);
       this.workoutStartedAt.set('');
     } catch {
       this.completionError.set('The workout could not be added to your history. Please try again.');
@@ -594,6 +413,21 @@ export class Home implements OnInit {
     return Array.from({ length: setCount }, (_, index) => amounts[index] ?? amounts[amounts.length - 1] ?? 0);
   }
 
+  private syncExerciseCompletion(exerciseId: number) {
+    const exercise = this.activeExercises().find((item) => item.id === exerciseId);
+    const isCompleted = Boolean(
+      exercise
+      && Array.from({ length: exercise.sets }, (_, setIndex) =>
+        this.isSetCompleted(exerciseId, setIndex),
+      ).every(Boolean),
+    );
+    this.completedExerciseIds.update((ids) =>
+      isCompleted
+        ? ids.includes(exerciseId) ? ids : [...ids, exerciseId]
+        : ids.filter((id) => id !== exerciseId),
+    );
+  }
+
   private readBackup(parsedBackup: unknown): WorkoutBackup {
     if (!parsedBackup || typeof parsedBackup !== 'object') {
       throw new Error('Invalid backup');
@@ -617,11 +451,20 @@ export class Home implements OnInit {
     const importedCompletedWorkouts = backup.completedWorkouts;
     const completedWorkouts = importedCompletedWorkouts
       .filter((workout): workout is CompletedWorkoutRecord => this.isCompletedWorkoutRecord(workout))
-      .map((workout) => ({
-        ...workout,
-        exercises: this.normalizeBackupExercises(workout.exercises),
-        completedExerciseIds: workout.completedExerciseIds.filter((id) => Number.isInteger(id)),
-      }));
+      .map((workout) => {
+        const exercises = this.normalizeBackupExercises(workout.exercises);
+        const completedExerciseIds = workout.completedExerciseIds.filter(Number.isInteger);
+        return {
+          ...workout,
+          exercises,
+          completedExerciseIds,
+          completedSets: this.normalizeBackupCompletedSets(
+            workout.completedSets,
+            exercises,
+            completedExerciseIds,
+          ),
+        };
+      });
     const importedExerciseTemplates = backup.exerciseTemplates
       .filter((template): template is ExerciseTemplate => this.isExerciseTemplate(template));
     const exerciseTemplates = importedExerciseTemplates.map((template) => ({
@@ -664,6 +507,31 @@ export class Home implements OnInit {
       && Array.isArray(candidate.exercises)
       && Array.isArray(candidate.completedExerciseIds)
       && typeof candidate.completedAt === 'string';
+  }
+
+  private normalizeBackupCompletedSets(
+    completedSets: unknown,
+    exercises: WorkoutExercise[],
+    completedExerciseIds: number[],
+  ): CompletedWorkoutSet[] {
+    if (!Array.isArray(completedSets)) {
+      return exercises.flatMap((exercise) =>
+        completedExerciseIds.includes(exercise.id)
+          ? Array.from({ length: exercise.sets }, (_, setIndex) => ({ exerciseId: exercise.id, setIndex }))
+          : [],
+      );
+    }
+
+    const validSets = completedSets.filter((set): set is CompletedWorkoutSet => {
+      if (!set || typeof set !== 'object') return false;
+      const candidate = set as Partial<CompletedWorkoutSet>;
+      if (typeof candidate.exerciseId !== 'number' || !Number.isInteger(candidate.exerciseId)
+        || typeof candidate.setIndex !== 'number' || !Number.isInteger(candidate.setIndex)
+        || candidate.setIndex < 0) return false;
+      const exercise = exercises.find((item) => item.id === candidate.exerciseId);
+      return Boolean(exercise && candidate.setIndex < exercise.sets);
+    });
+    return [...new Map(validSets.map((set) => [`${set.exerciseId}:${set.setIndex}`, set])).values()];
   }
 
   private isExerciseTemplate(template: unknown): template is ExerciseTemplate {

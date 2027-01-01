@@ -1,4 +1,6 @@
 import { Injectable, signal } from '@angular/core';
+import { DEFAULT_EXERCISE_TEMPLATES } from './default-exercise-templates.const';
+import { DEFAULT_WORKOUT } from './default-workout.const';
 
 export type ExerciseType = 'weight' | 'time' | 'bodyweight';
 
@@ -26,12 +28,25 @@ export interface WorkoutRecord {
 
 export type NewWorkout = Omit<WorkoutRecord, 'id' | 'createdAt'>;
 
+export class DuplicateWorkoutNameError extends Error {
+  constructor() {
+    super('A workout with this name already exists.');
+    this.name = 'DuplicateWorkoutNameError';
+  }
+}
+
+export interface CompletedWorkoutSet {
+  exerciseId: number;
+  setIndex: number;
+}
+
 export interface CompletedWorkoutRecord {
   id: number;
   workoutId: string;
   name: string;
   exercises: WorkoutExercise[];
   completedExerciseIds: number[];
+  completedSets: CompletedWorkoutSet[];
   completedAt: string;
 }
 
@@ -48,7 +63,7 @@ export interface WorkoutBackup {
 @Injectable({ providedIn: 'root' })
 export class WorkoutDatabaseService {
   private readonly databaseName = 'ripped';
-  private readonly databaseVersion = 6;
+  private readonly databaseVersion = 7;
   private databasePromise?: Promise<IDBDatabase>;
   readonly exerciseTemplates = signal<ExerciseTemplate[]>([]);
   readonly workouts = signal<WorkoutRecord[]>([]);
@@ -58,50 +73,26 @@ export class WorkoutDatabaseService {
     if (typeof indexedDB === 'undefined') return;
 
     const database = await this.openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const request = database.transaction('exerciseTemplates', 'readonly')
-        .objectStore('exerciseTemplates')
-        .getAll();
-      request.onsuccess = async () => {
-        const storedTemplates = request.result as ExerciseTemplate[];
-        const normalizedTemplates = storedTemplates.map((template) => ({
-          ...this.normalizeExercises([template])[0],
-          createdAt: template.createdAt,
-        }));
-        this.exerciseTemplates.set(this.sortExerciseTemplates(normalizedTemplates));
-        try {
-          await this.persistNormalizedExerciseTemplates(storedTemplates, normalizedTemplates);
-          resolve();
-        } catch (error) {
-          reject(error);
-        }
-      };
-      request.onerror = () => reject(request.error);
-    });
+    const storedTemplates = await this.loadAndSeedExerciseTemplates(database);
+    const normalizedTemplates = storedTemplates.map((template) => ({
+      ...this.normalizeExercises([template])[0],
+      createdAt: template.createdAt,
+    }));
+    this.exerciseTemplates.set(this.sortExerciseTemplates(normalizedTemplates));
+    await this.persistNormalizedExerciseTemplates(storedTemplates, normalizedTemplates);
   }
 
   async loadWorkouts(): Promise<void> {
     if (typeof indexedDB === 'undefined') return;
 
     const database = await this.openDatabase();
-    await new Promise<void>((resolve, reject) => {
-      const request = database.transaction('workouts', 'readonly').objectStore('workouts').getAll();
-      request.onsuccess = async () => {
-        const storedWorkouts = request.result as WorkoutRecord[];
-        const normalizedWorkouts = storedWorkouts.map((workout) => ({
-            ...workout,
-            exercises: this.normalizeExercises(workout.exercises),
-          }));
-        this.workouts.set(this.sortWorkouts(normalizedWorkouts));
-        try {
-          await this.persistNormalizedWorkouts(storedWorkouts, normalizedWorkouts);
-          resolve();
-        } catch (error) {
-          reject(error);
-        }
-      };
-      request.onerror = () => reject(request.error);
-    });
+    const storedWorkouts = await this.loadAndSeedWorkouts(database);
+    const normalizedWorkouts = storedWorkouts.map((workout) => ({
+      ...workout,
+      exercises: this.normalizeExercises(workout.exercises),
+    }));
+    this.workouts.set(this.sortWorkouts(normalizedWorkouts));
+    await this.persistNormalizedWorkouts(storedWorkouts, normalizedWorkouts);
   }
 
   async loadCompletedWorkouts(): Promise<void> {
@@ -117,12 +108,18 @@ export class WorkoutDatabaseService {
         const storedWorkouts = request.result as CompletedWorkoutRecord[];
         const normalizedWorkouts = storedWorkouts.map((workout) => {
           const exercises = this.normalizeExercises(workout.exercises);
+          const completedExerciseIds = Array.isArray(workout.completedExerciseIds)
+            ? workout.completedExerciseIds.filter(Number.isInteger)
+            : exercises.map((exercise) => exercise.id);
           return {
             ...workout,
             exercises,
-            completedExerciseIds: Array.isArray(workout.completedExerciseIds)
-              ? workout.completedExerciseIds
-              : exercises.map((exercise) => exercise.id),
+            completedExerciseIds,
+            completedSets: this.normalizeCompletedSets(
+              workout.completedSets,
+              exercises,
+              completedExerciseIds,
+            ),
           };
         });
         this.completedWorkouts.set(this.sortCompletedWorkouts(normalizedWorkouts));
@@ -195,6 +192,7 @@ export class WorkoutDatabaseService {
   }
 
   async saveWorkout(newWorkout: NewWorkout): Promise<WorkoutRecord> {
+    this.ensureUniqueWorkoutName(newWorkout.name);
     const workout: WorkoutRecord = {
       ...newWorkout,
       exercises: this.normalizeExercises(newWorkout.exercises),
@@ -277,6 +275,7 @@ export class WorkoutDatabaseService {
   async updateWorkout(workoutId: number, changes: NewWorkout): Promise<WorkoutRecord> {
     const existingWorkout = this.workouts().find((workout) => workout.id === workoutId);
     if (!existingWorkout) throw new Error('Workout not found.');
+    this.ensureUniqueWorkoutName(changes.name, workoutId);
 
     const updatedWorkout: WorkoutRecord = {
       ...changes,
@@ -365,6 +364,9 @@ export class WorkoutDatabaseService {
         if (!database.objectStoreNames.contains('exerciseTemplates')) {
           database.createObjectStore('exerciseTemplates', { keyPath: 'id' });
         }
+        if (!database.objectStoreNames.contains('appMetadata')) {
+          database.createObjectStore('appMetadata', { keyPath: 'key' });
+        }
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -418,6 +420,151 @@ export class WorkoutDatabaseService {
     });
   }
 
+  private normalizeCompletedSets(
+    completedSets: unknown,
+    exercises: WorkoutExercise[],
+    completedExerciseIds: number[],
+  ): CompletedWorkoutSet[] {
+    const sets = Array.isArray(completedSets)
+      ? completedSets
+        .filter((completedSet): completedSet is CompletedWorkoutSet => {
+          if (!completedSet || typeof completedSet !== 'object') return false;
+          const candidate = completedSet as Partial<CompletedWorkoutSet>;
+          if (typeof candidate.exerciseId !== 'number' || !Number.isInteger(candidate.exerciseId)
+            || typeof candidate.setIndex !== 'number' || !Number.isInteger(candidate.setIndex)
+            || candidate.setIndex < 0) return false;
+          const exercise = exercises.find((item) => item.id === candidate.exerciseId);
+          return Boolean(exercise && candidate.setIndex < exercise.sets);
+        })
+      : exercises.flatMap((exercise) =>
+        completedExerciseIds.includes(exercise.id)
+          ? Array.from({ length: exercise.sets }, (_, setIndex) => ({ exerciseId: exercise.id, setIndex }))
+          : [],
+      );
+
+    return [...new Map(sets.map((set) => [`${set.exerciseId}:${set.setIndex}`, set])).values()];
+  }
+
+  private loadAndSeedExerciseTemplates(database: IDBDatabase): Promise<ExerciseTemplate[]> {
+    return new Promise<ExerciseTemplate[]>((resolve, reject) => {
+      const transaction = database.transaction(['exerciseTemplates', 'appMetadata'], 'readwrite');
+      const templatesStore = transaction.objectStore('exerciseTemplates');
+      const metadataStore = transaction.objectStore('appMetadata');
+      const templatesRequest = templatesStore.getAll();
+      const initializationRequest = metadataStore.get('exerciseTemplatesSeeded');
+      let storedTemplates: ExerciseTemplate[] | undefined;
+      let isInitialized: boolean | undefined;
+      let templatesToLoad: ExerciseTemplate[] = [];
+
+      const seedIfNeeded = () => {
+        if (!storedTemplates || isInitialized === undefined) return;
+
+        if (isInitialized) {
+          templatesToLoad = storedTemplates;
+          return;
+        }
+
+        const existingNames = new Set(storedTemplates.map((template) => template.name.trim().toLowerCase()));
+        const existingIds = new Set(storedTemplates.map((template) => template.id));
+        const createdAt = new Date().toISOString();
+        let nextId = Date.now();
+        const defaultTemplates = DEFAULT_EXERCISE_TEMPLATES
+          .filter((template) => !existingNames.has(template.name.trim().toLowerCase()))
+          .map((template): ExerciseTemplate => {
+            while (existingIds.has(nextId)) nextId++;
+            const seededTemplate = {
+              ...template,
+              repetitions: [...template.repetitions],
+              amounts: [...template.amounts],
+              id: nextId,
+              createdAt,
+            };
+            existingIds.add(nextId);
+            nextId++;
+            templatesStore.put(seededTemplate);
+            return seededTemplate;
+          });
+
+        templatesToLoad = [...storedTemplates, ...defaultTemplates];
+        metadataStore.put({ key: 'exerciseTemplatesSeeded', value: true });
+      };
+
+      templatesRequest.onsuccess = () => {
+        storedTemplates = templatesRequest.result as ExerciseTemplate[];
+        seedIfNeeded();
+      };
+      initializationRequest.onsuccess = () => {
+        isInitialized = Boolean(initializationRequest.result);
+        seedIfNeeded();
+      };
+      templatesRequest.onerror = () => reject(templatesRequest.error);
+      initializationRequest.onerror = () => reject(initializationRequest.error);
+      transaction.oncomplete = () => resolve(templatesToLoad);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error('Exercise template seeding was aborted.'));
+    });
+  }
+
+  private loadAndSeedWorkouts(database: IDBDatabase): Promise<WorkoutRecord[]> {
+    return new Promise<WorkoutRecord[]>((resolve, reject) => {
+      const transaction = database.transaction(['workouts', 'appMetadata'], 'readwrite');
+      const workoutsStore = transaction.objectStore('workouts');
+      const metadataStore = transaction.objectStore('appMetadata');
+      const workoutsRequest = workoutsStore.getAll();
+      const initializationRequest = metadataStore.get('defaultWorkoutSeeded');
+      let storedWorkouts: WorkoutRecord[] | undefined;
+      let isInitialized: boolean | undefined;
+      let workoutsToLoad: WorkoutRecord[] = [];
+
+      const seedIfNeeded = () => {
+        if (!storedWorkouts || isInitialized === undefined) return;
+
+        if (isInitialized) {
+          workoutsToLoad = storedWorkouts;
+          return;
+        }
+
+        const alreadyExists = storedWorkouts.some((workout) =>
+          workout.name.trim().toLowerCase() === DEFAULT_WORKOUT.name.toLowerCase(),
+        );
+        if (alreadyExists) {
+          workoutsToLoad = storedWorkouts;
+        } else {
+          const existingIds = new Set(storedWorkouts.map((workout) => workout.id));
+          let id = Date.now();
+          while (existingIds.has(id)) id++;
+          const defaultWorkout: WorkoutRecord = {
+            ...DEFAULT_WORKOUT,
+            exercises: DEFAULT_WORKOUT.exercises.map((exercise) => ({
+              ...exercise,
+              repetitions: [...exercise.repetitions],
+              amounts: [...exercise.amounts],
+            })),
+            id,
+            createdAt: new Date().toISOString(),
+          };
+          workoutsStore.put(defaultWorkout);
+          workoutsToLoad = [...storedWorkouts, defaultWorkout];
+        }
+        metadataStore.put({ key: 'defaultWorkoutSeeded', value: true });
+      };
+
+      workoutsRequest.onsuccess = () => {
+        storedWorkouts = workoutsRequest.result as WorkoutRecord[];
+        seedIfNeeded();
+      };
+      initializationRequest.onsuccess = () => {
+        isInitialized = Boolean(initializationRequest.result);
+        seedIfNeeded();
+      };
+      workoutsRequest.onerror = () => reject(workoutsRequest.error);
+      initializationRequest.onerror = () => reject(initializationRequest.error);
+      transaction.oncomplete = () => resolve(workoutsToLoad);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error('Workout seeding was aborted.'));
+    });
+  }
+
   private normalizePositiveInteger(value: unknown, fallback: number): number {
     const numberValue = typeof value === 'number'
       ? value
@@ -440,6 +587,15 @@ export class WorkoutDatabaseService {
     return workouts.sort((firstWorkout, secondWorkout) =>
       secondWorkout.createdAt.localeCompare(firstWorkout.createdAt),
     );
+  }
+
+  private ensureUniqueWorkoutName(name: string, excludedWorkoutId?: number): void {
+    const normalizedName = name.trim().toLowerCase();
+    const duplicate = this.workouts().some((workout) =>
+      workout.id !== excludedWorkoutId
+      && workout.name.trim().toLowerCase() === normalizedName,
+    );
+    if (duplicate) throw new DuplicateWorkoutNameError();
   }
 
   private sortCompletedWorkouts(workouts: CompletedWorkoutRecord[]): CompletedWorkoutRecord[] {

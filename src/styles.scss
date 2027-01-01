@@ -17,3 +17,29 @@ body {
     'Segoe UI',
     sans-serif;
 }
+
+.exercise-type-panel {
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+}
+
+.exercise-type-panel > summary {
+  min-height: 48px;
+  padding: var(--space-compact) var(--space-regular);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.exercise-type-panel > summary:focus-visible {
+  outline: 3px solid rgb(77 142 220 / 45%);
+  outline-offset: 2px;
+}
+
+.exercise-type-panel[open] > summary {
+  border-bottom: 1px solid var(--color-border-soft);
+}

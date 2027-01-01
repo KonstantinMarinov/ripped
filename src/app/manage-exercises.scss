@@ -208,7 +208,13 @@ select {
 
 .exercise-template-list {
   display: grid;
-  gap: var(--space-regular);
+  gap: var(--space-hairline);
+}
+
+.exercise-type-templates {
+  display: grid;
+  gap: var(--space-tight);
+  padding: var(--space-tight);
 }
 
 .exercise-template-card {
@@ -240,12 +246,6 @@ select {
   margin: var(--space-tight) 0 0;
   color: var(--color-text-subtle);
   font-size: 0.8125rem;
-}
-
-.exercise-type {
-  margin-left: var(--space-tight);
-  color: var(--color-text-faint);
-  font-size: 0.75rem;
 }
 
 .empty-exercises {

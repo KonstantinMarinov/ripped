@@ -83,37 +83,46 @@ describe('App', () => {
     fixture.detectChanges();
     queryElement<HTMLButtonElement>(fixture, '.start-workout').click();
     fixture.detectChanges();
-    expect(queryElement<HTMLElement>(fixture, '.selected-workout .workout-select')).toBeTruthy();
-    const options = [...queryElements<HTMLOptionElement>(fixture, '.workout-select option')]
-      .map((option) => ({ value: option.value, label: option.textContent?.trim() }));
-
-    expect(options).toEqual([
-      { value: '', label: 'Select Workout' },
-      { value: 'freeform', label: 'Freeform' },
-    ]);
+    expect(fixture.nativeElement.querySelector('.workout-search-input')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.workout-search-empty')?.textContent)
+      .toContain('No workouts available');
   });
 
-  it('shows the selected workout, allows completion, and adds it to history', async () => {
+  it('filters workout choices and starts the selected workout', () => {
+    TestBed.inject(WorkoutDatabaseService).workouts.set([
+      {
+        id: 1,
+        name: 'Lower Body',
+        exercises: [],
+        createdAt: '2026-12-30T00:00:00.000Z',
+      },
+      {
+        id: 2,
+        name: 'Upper Body',
+        exercises: [],
+        createdAt: '2026-12-30T00:00:00.000Z',
+      },
+    ]);
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
     queryElement<HTMLButtonElement>(fixture, '.start-workout').click();
     fixture.detectChanges();
 
-    const workoutSelect = queryElement<HTMLSelectElement>(fixture, '.workout-select');
-    workoutSelect.value = 'freeform';
-    workoutSelect.dispatchEvent(new Event('change'));
+    const searchInput = queryElement<HTMLInputElement>(fixture, '.workout-search-input');
+    searchInput.value = 'upper';
+    searchInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
+    const results = queryElements<HTMLButtonElement>(fixture, '.workout-search-option');
+    expect(results).toHaveLength(1);
+    expect(results[0].textContent?.trim()).toBe('Upper Body');
 
-    expect(queryElement<HTMLElement>(fixture, '.selected-workout h2').textContent?.trim()).toBe('Freeform');
-    expect(queryElement<HTMLButtonElement>(fixture, '.complete-workout')).toBeTruthy();
-
-    queryElement<HTMLButtonElement>(fixture, '.complete-workout').click();
-    await fixture.whenStable();
+    results[0].click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.workout-select')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.selected-workout')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.history-entry h3')?.textContent?.trim()).toBe('Freeform');
-    expect(fixture.nativeElement.querySelector('.trend-chart')).toBeTruthy();
+    expect(fixture.componentInstance.selectedWorkoutId()).toBe('2');
+    expect(fixture.componentInstance.workoutStartedAt()).not.toBe('');
+    expect(fixture.nativeElement.querySelector('#selected-workout-title')?.textContent?.trim())
+      .toBe('Upper Body');
+    expect(fixture.nativeElement.querySelector('.workout-search-results')).toBeNull();
   });
 
   it('can complete individual exercises and expand history entries', async () => {
@@ -136,10 +145,12 @@ describe('App', () => {
     queryElement<HTMLButtonElement>(fixture, '.start-workout').click();
     fixture.detectChanges();
 
-    const workoutSelect = queryElement<HTMLSelectElement>(fixture, '.workout-select');
-    workoutSelect.value = '1';
-    workoutSelect.dispatchEvent(new Event('change'));
+    expect(fixture.componentInstance.workoutStartedAt()).toBe('');
+    expect(fixture.nativeElement.querySelector('.workout-status')).toBeNull();
+    queryElement<HTMLButtonElement>(fixture, '.workout-search-option').click();
     fixture.detectChanges();
+    expect(fixture.componentInstance.workoutStartedAt()).not.toBe('');
+    expect(fixture.nativeElement.querySelector('.workout-status')?.textContent).toContain('Workout started at');
 
     const exerciseSettings = queryElements<HTMLSelectElement>(
       fixture,
@@ -157,20 +168,36 @@ describe('App', () => {
     repetitionSettings[1].dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    const exerciseButton = queryElement<HTMLButtonElement>(fixture, '.complete-exercise');
-    exerciseButton?.click();
+    const setButtons = queryElements<HTMLButtonElement>(fixture, '.complete-set');
+    setButtons[0].click();
     fixture.detectChanges();
-    expect(exerciseButton?.disabled).toBe(true);
-    expect(exerciseButton?.textContent?.trim()).toBe('Completed');
+    expect(setButtons[0].disabled).toBe(true);
+    expect(setButtons[0].querySelector('.fa-check')).toBeTruthy();
+    expect(setButtons[0].getAttribute('aria-label')).toBe('Completed Squats set 1');
+    expect(fixture.componentInstance.isExerciseCompleted(10)).toBe(false);
+    setButtons[2].click();
+    fixture.detectChanges();
 
     queryElement<HTMLButtonElement>(fixture, '.complete-workout').click();
     await fixture.whenStable();
     fixture.detectChanges();
 
+    expect(workoutDatabase.completedWorkouts()[0].completedSets).toEqual([
+      { exerciseId: 10, setIndex: 0 },
+      { exerciseId: 10, setIndex: 2 },
+    ]);
     const historyEntry = queryElement<HTMLDetailsElement>(fixture, '.history-entry');
     expect(historyEntry.querySelector('.history-exercises li span')?.textContent?.trim()).toBe('Squats');
     expect(historyEntry.querySelector('.exercise-prescription')?.textContent?.trim()).toBe('4 sets: 12 / 5 / 8 / 6 reps · 20 / 20 / 22.5 / 22.5 kg');
-    expect(historyEntry.querySelector('.history-exercise-status')?.textContent?.trim()).toBe('Completed');
+    expect(historyEntry.querySelector('.history-exercise-status')?.textContent?.trim()).toBe('2 of 4 sets completed');
+    expect([...historyEntry.querySelectorAll('.history-set-completion span')].map((set) =>
+      set.textContent?.replace(/\s+/g, ' ').trim(),
+    )).toEqual([
+      'Set 1: Completed',
+      'Set 2: Not completed',
+      'Set 3: Completed',
+      'Set 4: Not completed',
+    ]);
   });
 
   it('opens the Add Workout form from Manage Workouts', async () => {
@@ -181,6 +208,7 @@ describe('App', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.app-name')).toBeNull();
     queryElement<HTMLButtonElement>(fixture, '.add-workout').click();
     fixture.detectChanges();
 
@@ -207,6 +235,11 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    const backButton = queryElement<HTMLButtonElement>(fixture, '.back-button');
+    expect(backButton.getAttribute('aria-label')).toBe('Back from Manage Workouts');
+    expect(backButton.getAttribute('title')).toBe('Back to home');
+    expect(backButton.querySelector('.fa-arrow-left')).toBeTruthy();
+    expect(backButton.textContent?.trim()).toBe('');
     const editButton = queryElement<HTMLButtonElement>(fixture, '.edit-button');
     const deleteButton = queryElement<HTMLButtonElement>(fixture, '.delete-button');
     expect(editButton.getAttribute('aria-label')).toBe('Edit Strength Day');
@@ -217,17 +250,130 @@ describe('App', () => {
     expect(deleteButton.textContent?.trim()).toBe('');
   });
 
-  it('adds a saved exercise to a workout with copied defaults', async () => {
-    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
-    workoutDatabase.exerciseTemplates.set([{
-      id: 900,
-      name: 'Bench press',
-      sets: 2,
-      repetitions: [8, 10],
-      type: 'weight',
-      amounts: [20, 25],
+  it('shows managed workout exercises in a flat list', async () => {
+    TestBed.inject(WorkoutDatabaseService).workouts.set([{
+      id: 321,
+      name: 'Mixed Day',
+      exercises: [
+        { id: 10, name: 'Squats', sets: 1, repetitions: [10], type: 'weight', amounts: [20] },
+        { id: 11, name: 'Push-Up', sets: 1, repetitions: [10], type: 'bodyweight', amounts: [0] },
+      ],
       createdAt: '2026-12-30T00:00:00.000Z',
     }]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-workouts');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.workout-exercise-type-panels')).toBeNull();
+    expect([...fixture.nativeElement.querySelectorAll('.workout-card ol li')]
+      .map((item: Element) => item.textContent?.trim().split(/\s+/)[0]))
+      .toEqual(['Squats', 'Push-Up']);
+    queryElement<HTMLButtonElement>(fixture, '.edit-button').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.exercise-list .exercise-type-panel')).toBeNull();
+    expect([...fixture.nativeElement.querySelectorAll('.exercise-row .exercise-name-row input')]
+      .map((input: HTMLInputElement) => input.value))
+      .toEqual(['Squats', 'Push-Up']);
+  });
+
+  it('prevents creating a workout with an existing name', async () => {
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    workoutDatabase.workouts.set([{
+      id: 700,
+      name: 'Strength Day',
+      exercises: [],
+      createdAt: '2026-12-30T00:00:00.000Z',
+    }]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-workouts');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.add-workout').click();
+    fixture.detectChanges();
+
+    const nameInput = queryElement<HTMLInputElement>(
+      fixture,
+      '.create-workout-form-card input[aria-label="Workout name"]',
+    );
+    nameInput.value = ' strength DAY ';
+    nameInput.dispatchEvent(new Event('input'));
+    queryElement<HTMLButtonElement>(fixture, '.save-workout').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.form-error')?.textContent?.trim())
+      .toBe('A workout with this name already exists.');
+    expect(workoutDatabase.workouts()).toHaveLength(1);
+  });
+
+  it('prevents renaming a workout to another workout name', async () => {
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    workoutDatabase.workouts.set([
+      {
+        id: 700,
+        name: 'Strength Day',
+        exercises: [],
+        createdAt: '2026-12-30T00:00:00.000Z',
+      },
+      {
+        id: 701,
+        name: 'Recovery Day',
+        exercises: [],
+        createdAt: '2026-12-29T00:00:00.000Z',
+      },
+    ]);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-workouts');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.edit-button').click();
+    fixture.detectChanges();
+
+    const nameInput = queryElement<HTMLInputElement>(fixture, '.edit-workout-form input[type="text"]');
+    nameInput.value = ' recovery day ';
+    nameInput.dispatchEvent(new Event('input'));
+    queryElement<HTMLButtonElement>(fixture, '.edit-workout-form .save-button').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.form-error')?.textContent?.trim())
+      .toBe('A workout with this name already exists.');
+    expect(workoutDatabase.workouts().map((workout) => workout.name))
+      .toEqual(['Strength Day', 'Recovery Day']);
+  });
+
+  it('adds a saved exercise to a workout with copied defaults', async () => {
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    workoutDatabase.exerciseTemplates.set([
+      {
+        id: 900,
+        name: 'Bench press',
+        sets: 2,
+        repetitions: [8, 10],
+        type: 'weight',
+        amounts: [20, 25],
+        createdAt: '2026-12-30T00:00:00.000Z',
+      },
+      {
+        id: 901,
+        name: 'Deadlift',
+        sets: 3,
+        repetitions: [10, 8, 6],
+        type: 'weight',
+        amounts: [40, 50, 60],
+        createdAt: '2026-12-30T00:00:00.000Z',
+      },
+    ]);
 
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -243,12 +389,28 @@ describe('App', () => {
     queryElement<HTMLButtonElement>(fixture, '.add-exercise').click();
     fixture.detectChanges();
 
-    const templateSelect = queryElement<HTMLSelectElement>(fixture, '.exercise-template-picker select');
-    templateSelect.value = '900';
-    templateSelect.dispatchEvent(new Event('change'));
+    const exerciseSearch = queryElement<HTMLInputElement>(
+      fixture,
+      '.exercise-template-picker input[type="search"]',
+    );
+    exerciseSearch.value = 'unmatched';
+    exerciseSearch.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.exercise-empty')?.textContent?.trim())
+      .toBe('No exercises match your search.');
+
+    exerciseSearch.value = 'bENch';
+    exerciseSearch.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const matchingExercise = queryElement<HTMLButtonElement>(fixture, '.exercise-template-option');
+    expect(matchingExercise.textContent?.trim()).toBe('Bench press');
+    expect(queryElements<HTMLButtonElement>(fixture, '.exercise-template-option')).toHaveLength(1);
+    matchingExercise.click();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.exercise-template-picker')).toBeNull();
+    expect(queryElement<HTMLElement>(fixture, '.exercise-type-panel summary').textContent?.trim())
+      .toBe('Weight');
     expect(queryElement<HTMLButtonElement>(fixture, '.remove-exercise').parentElement)
       .toBe(queryElement<HTMLElement>(fixture, '.exercise-fields'));
     expect(queryElement<HTMLInputElement>(fixture, '.exercise-row .exercise-name-row > input').value)
@@ -291,7 +453,7 @@ describe('App', () => {
     queryElement<HTMLButtonElement>(fixture, '.remove-exercise').click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.exercise-row')).toBeNull();
-    expect(workoutDatabase.exerciseTemplates()).toHaveLength(1);
+    expect(workoutDatabase.exerciseTemplates()).toHaveLength(2);
   });
 
   it('opens the Manage Exercises page', async () => {
@@ -307,6 +469,11 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('.manage-exercises-page')).toBeTruthy();
+    expect(compiled.querySelector('.app-name')).toBeNull();
+    const backButton = queryElement<HTMLButtonElement>(fixture, '.back-button');
+    expect(backButton.getAttribute('aria-label')).toBe('Back from Manage Exercises');
+    expect(backButton.querySelector('.fa-arrow-left')).toBeTruthy();
+    expect(backButton.textContent?.trim()).toBe('');
     expect(compiled.querySelector('#manage-exercises-title')?.textContent?.trim())
       .toBe('Manage Exercises');
   });
@@ -387,7 +554,7 @@ describe('App', () => {
     const exerciseTemplate = TestBed.inject(WorkoutDatabaseService).exerciseTemplates()[0];
     expect(exerciseTemplate.type).toBe('bodyweight');
     expect(exerciseTemplate.amounts).toEqual([0]);
-    expect(compiled.querySelector('.exercise-type')?.textContent?.trim()).toBe('Bodyweight');
+    expect(compiled.querySelector('.exercise-type-panel summary')?.textContent?.trim()).toBe('Bodyweight');
   });
 
   it('edits an exercise template with accessible Font Awesome actions', async () => {
@@ -401,7 +568,13 @@ describe('App', () => {
       amounts: [20, 25],
       createdAt: '2026-12-30T00:00:00.000Z',
     };
-    workoutDatabase.exerciseTemplates.set([template]);
+    workoutDatabase.exerciseTemplates.set([template, {
+      ...template,
+      id: 457,
+      name: 'Plank',
+      type: 'time',
+      amounts: [1],
+    }]);
 
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -411,6 +584,9 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    expect([...fixture.nativeElement.querySelectorAll('.exercise-template-list .exercise-type-panel summary')]
+      .map((summary: Element) => summary.textContent?.trim()))
+      .toEqual(['Weight', 'Time']);
     const editButton = queryElement<HTMLButtonElement>(fixture, '.edit-exercise');
     const deleteButton = queryElement<HTMLButtonElement>(fixture, '.delete-exercise');
     expect(editButton.getAttribute('aria-label')).toBe('Edit Bench Press');
@@ -467,7 +643,7 @@ describe('App', () => {
     expect(compiled.querySelector('.empty-exercises')?.textContent).toContain('No exercises');
   });
 
-  it('starts a new workout when the button is clicked', () => {
+  it('opens workout selection without starting a workout', () => {
     const fixture = TestBed.createComponent(Home);
     fixture.detectChanges();
     const button = queryElement<HTMLButtonElement>(fixture, '.start-workout');
@@ -475,8 +651,52 @@ describe('App', () => {
     button.click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.workoutStartedAt()).not.toBe('');
-    expect(fixture.nativeElement.querySelector('.workout-status')?.textContent).toContain('Workout started at');
+    expect(fixture.componentInstance.workoutStartedAt()).toBe('');
+    expect(fixture.nativeElement.querySelector('.workout-search-input')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.workout-search-empty')?.textContent)
+      .toContain('No workouts available');
+    expect(fixture.nativeElement.querySelector('.workout-status')).toBeNull();
+  });
+
+  it('groups active workout exercises in collapsible panels by type', () => {
+    TestBed.inject(WorkoutDatabaseService).workouts.set([{
+      id: 1,
+      name: 'Mixed Workout',
+      exercises: [
+        { id: 10, name: 'Squats', sets: 1, repetitions: [10], type: 'weight', amounts: [20] },
+        { id: 11, name: 'Plank', sets: 1, repetitions: [10], type: 'time', amounts: [1] },
+        { id: 12, name: 'Push-Up', sets: 1, repetitions: [10], type: 'bodyweight', amounts: [0] },
+      ],
+      createdAt: '2026-12-28T08:00:00.000Z',
+    }]);
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.start-workout').click();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.workout-search-option').click();
+    fixture.detectChanges();
+
+    const panels = queryElements<HTMLDetailsElement>(fixture, '.exercise-type-panel');
+    expect([...panels].map((panel) => panel.querySelector('summary')?.textContent?.trim()))
+      .toEqual(['Weight', 'Time', 'Bodyweight']);
+    expect([...fixture.nativeElement.querySelectorAll('.selected-exercises .exercise-name')]
+      .map((name: Element) => name.textContent?.trim()))
+      .toEqual(['Squats', 'Plank', 'Push-Up']);
+
+    const pushUpType = queryElement<HTMLSelectElement>(fixture, '[aria-label="Push-Up exercise type"]');
+    pushUpType.value = 'weight';
+    pushUpType.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect([...fixture.nativeElement.querySelectorAll('.exercise-type-panel summary')]
+      .map((summary: Element) => summary.textContent?.trim()))
+      .toEqual(['Weight', 'Time']);
+
+    const updatedWeightPanel = queryElement<HTMLDetailsElement>(fixture, '.exercise-type-panel');
+    expect(updatedWeightPanel.querySelectorAll('.exercise-name')).toHaveLength(2);
+    updatedWeightPanel.querySelector('summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(updatedWeightPanel.open).toBe(false);
+    updatedWeightPanel.querySelector('summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(updatedWeightPanel.open).toBe(true);
   });
 
   it.skip('places backup controls before the weight-entry history', () => {
@@ -516,6 +736,6 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(compiled.querySelector('.change-log-release')?.textContent).toContain('v1.3.1');
+    expect(compiled.querySelector('.change-log-release')?.textContent).toContain('v1.3.2');
   });
 });

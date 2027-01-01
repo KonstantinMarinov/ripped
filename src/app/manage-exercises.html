@@ -2,11 +2,18 @@
   <section class="manage-exercises-card" aria-labelledby="manage-exercises-title">
     <div class="manage-exercises-heading">
       <div>
-        <div class="app-name">Ripped</div>
         <h1 id="manage-exercises-title">Manage Exercises</h1>
         <p>Create reusable exercises with default workout targets.</p>
       </div>
-      <button class="back-button" type="button" (click)="back()">Back</button>
+      <button
+        class="back-button"
+        type="button"
+        aria-label="Back from Manage Exercises"
+        title="Back to home"
+        (click)="back()"
+      >
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+      </button>
     </div>
 
     @if (errorMessage()) {
@@ -110,40 +117,44 @@
 
     @if (exerciseTemplates().length) {
       <div class="exercise-template-list">
-        @for (template of exerciseTemplates(); track template.id) {
-          <article class="exercise-template-card">
-            <div class="exercise-template-heading">
-              <div>
-                <h3>{{ template.name }}</h3>
-                <span class="exercise-type">
-                  {{ template.type === 'weight' ? 'Weight' : template.type === 'time' ? 'Time' : 'Bodyweight' }}
-                </span>
+        @for (exerciseType of exerciseTypes; track exerciseType.value) {
+          @if (hasTemplatesOfType(exerciseType.value)) {
+            <details class="exercise-type-panel" open>
+              <summary>{{ exerciseType.label }}</summary>
+              <div class="exercise-type-templates">
+                @for (template of templatesOfType(exerciseType.value); track template.id) {
+                  <article class="exercise-template-card">
+                    <div class="exercise-template-heading">
+                      <h3>{{ template.name }}</h3>
+                      <div class="exercise-template-actions">
+                        <button
+                          class="edit-exercise"
+                          type="button"
+                          [disabled]="isAddingExercise() || deletingExerciseId() !== null"
+                          [attr.aria-label]="'Edit ' + template.name"
+                          [attr.title]="'Edit ' + template.name"
+                          (click)="startEditingExercise(template)"
+                        >
+                          <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                        </button>
+                        <button
+                          class="delete-exercise"
+                          type="button"
+                          [disabled]="isAddingExercise() || deletingExerciseId() !== null"
+                          [attr.aria-label]="(deletingExerciseId() === template.id ? 'Deleting ' : 'Delete ') + template.name"
+                          [attr.title]="'Delete ' + template.name"
+                          (click)="deleteExerciseTemplate(template.id)"
+                        >
+                          <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <p>{{ formatExerciseTemplate(template) }}</p>
+                  </article>
+                }
               </div>
-              <div class="exercise-template-actions">
-                <button
-                  class="edit-exercise"
-                  type="button"
-                  [disabled]="isAddingExercise() || deletingExerciseId() !== null"
-                  [attr.aria-label]="'Edit ' + template.name"
-                  [attr.title]="'Edit ' + template.name"
-                  (click)="startEditingExercise(template)"
-                >
-                  <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
-                </button>
-                <button
-                  class="delete-exercise"
-                  type="button"
-                  [disabled]="isAddingExercise() || deletingExerciseId() !== null"
-                  [attr.aria-label]="(deletingExerciseId() === template.id ? 'Deleting ' : 'Delete ') + template.name"
-                  [attr.title]="'Delete ' + template.name"
-                  (click)="deleteExerciseTemplate(template.id)"
-                >
-                  <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
-                </button>
-              </div>
-            </div>
-            <p>{{ formatExerciseTemplate(template) }}</p>
-          </article>
+            </details>
+          }
         }
       </div>
     } @else {

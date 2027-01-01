@@ -23,7 +23,7 @@
 
 .start-workout:focus-visible,
 .install:focus-visible,
-.workout-select:focus-visible,
+.workout-search-input:focus-visible,
 .manage-workouts:focus-visible,
 .manage-exercises:focus-visible,
 .complete-workout:focus-visible {
@@ -58,9 +58,14 @@
 .selected-exercises {
   display: grid;
   gap: var(--space-tight);
-  margin: 0;
+  margin: var(--space-tight) var(--space-regular) var(--space-regular) 0;
   padding-left: var(--space-comfortable);
   color: var(--color-text-subtle);
+}
+
+.exercise-type-panels {
+  display: grid;
+  gap: var(--space-hairline);
 }
 
 .selected-exercises li {
@@ -93,13 +98,13 @@
 
 .active-set-row {
   display: grid;
-  grid-template-columns: minmax(45px, 0.45fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(45px, 0.45fr) repeat(2, minmax(0, 1fr)) auto;
   align-items: end;
   gap: var(--space-hairline);
 }
 
 .active-set-row.bodyweight-set-row {
-  grid-template-columns: minmax(45px, 0.45fr) minmax(0, 1fr);
+  grid-template-columns: minmax(45px, 0.45fr) minmax(0, 1fr) auto;
 }
 
 .active-set-row .set-label {
@@ -152,24 +157,17 @@
   font-weight: 700;
 }
 
-.complete-exercise {
-  flex: 0 0 auto;
+.complete-set {
   padding: var(--space-hairline) var(--space-tight);
   border: 1px solid var(--color-border-button);
   background: var(--color-field);
   color: var(--color-brand);
-  font: 700 0.6875rem inherit;
+  font: 700 0.625rem inherit;
   cursor: pointer;
 }
 
-.complete-exercise:hover {
-  background: var(--color-brand-muted);
-}
-
-.complete-exercise:disabled {
-  border-color: var(--color-border-soft);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
+.complete-set:disabled {
+  color: var(--color-positive);
   cursor: default;
 }
 

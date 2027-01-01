@@ -60,16 +60,46 @@ h1 {
   text-align: left;
 }
 
-.workout-select {
+.workout-search-input {
   width: 100%;
   padding: var(--space-compact) var(--space-regular);
-  border: 0;
-  background: var(--color-accent);
-  color: var(--color-button-text);
-  font: 800 0.875rem inherit;
-  text-align: center;
-  text-align-last: center;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.workout-search-results {
+  display: grid;
+  max-height: 220px;
+  gap: var(--space-hairline);
+  overflow-y: auto;
+}
+
+.workout-search-option {
+  width: 100%;
+  padding: var(--space-tight) var(--space-regular);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
+}
+
+.workout-search-option:hover,
+.workout-search-option:focus-visible {
+  background: var(--color-field);
+}
+
+.workout-search-empty {
+  margin: 0;
+  color: var(--color-text-faint);
+  font-size: 0.8125rem;
 }
 
 .install {
@@ -81,10 +111,6 @@ h1 {
   color: var(--color-brand);
   font: 700 0.8125rem inherit;
   cursor: pointer;
-}
-
-.workout-select:hover {
-  background: var(--color-brand);
 }
 
 .manage-workouts,

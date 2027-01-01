@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { CreateWorkout } from './create-workout';
 import {
+  DuplicateWorkoutNameError,
   ExerciseType,
   NewWorkout,
   WorkoutDatabaseService,
@@ -148,6 +149,7 @@ export class ManageWorkouts implements OnInit {
   }
 
   async saveEditing() {
+    if (this.isSaving()) return;
     const workoutId = this.editingWorkoutId();
     const name = this.editingName().trim();
     if (workoutId === null || !name) {
@@ -167,8 +169,10 @@ export class ManageWorkouts implements OnInit {
     try {
       await this.workoutDatabase.updateWorkout(workoutId, changes);
       this.cancelEditing();
-    } catch {
-      this.errorMessage.set('The workout could not be saved. Please try again.');
+    } catch (error) {
+      this.errorMessage.set(error instanceof DuplicateWorkoutNameError
+        ? error.message
+        : 'The workout could not be saved. Please try again.');
     } finally {
       this.isSaving.set(false);
     }
