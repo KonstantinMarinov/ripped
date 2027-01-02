@@ -2,6 +2,16 @@
 
 All notable changes to Ripped are documented in this file.
 
+## [1.3.3] - 2027-01-02
+
+### Added
+
+- Added configurable repetition, kg, km/h, and minute tracking with per-set inputs.
+
+### Changed
+
+- Improved set layouts with full-width labels and dividers.
+
 ## [1.3.2] - 2027-01-01
 
 ### Added

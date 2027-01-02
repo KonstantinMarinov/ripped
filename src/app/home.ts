@@ -4,8 +4,16 @@ import { CHANGE_LOG } from './change-log.const';
 import {
   CompletedWorkoutRecord,
   CompletedWorkoutSet,
+  EXERCISE_MEASUREMENTS,
+  ExerciseMeasurement,
   ExerciseType,
   ExerciseTemplate,
+  exerciseMeasurementValues,
+  exerciseTracksMeasurement,
+  formatExercisePrescription,
+  resizeExerciseMeasurements,
+  updateExerciseMeasurement,
+  updateExerciseMeasurementTracking,
   WorkoutBackup,
   WorkoutDatabaseService,
   WorkoutExercise,
@@ -59,6 +67,7 @@ export class Home implements OnInit {
   readonly completionError = signal('');
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
+  readonly exerciseMeasurements = EXERCISE_MEASUREMENTS;
   readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
     { value: 'weight', label: 'Weight' },
     { value: 'time', label: 'Time' },
@@ -90,6 +99,15 @@ export class Home implements OnInit {
   }
   exercisesOfType(exercises: WorkoutExercise[], type: ExerciseType) {
     return exercises.filter((exercise) => exercise.type === type);
+  }
+  isMeasurementTracked(exercise: WorkoutExercise, measurement: ExerciseMeasurement) {
+    return exerciseTracksMeasurement(exercise, measurement);
+  }
+  measurementValue(exercise: WorkoutExercise, measurement: ExerciseMeasurement, setIndex: number) {
+    return exerciseMeasurementValues(exercise, measurement)[setIndex] ?? 0;
+  }
+  formatExercise(exercise: WorkoutExercise) {
+    return formatExercisePrescription(exercise);
   }
   readonly changeLog = CHANGE_LOG;
   readonly trendWeeks = computed(() => this.buildTrendWeeks());
@@ -204,6 +222,7 @@ export class Home implements OnInit {
           sets: setCount,
           repetitions: this.resizeRepetitions(exercise.repetitions, setCount),
           amounts: this.resizeAmounts(exercise.amounts, setCount),
+          measurements: resizeExerciseMeasurements(exercise, setCount),
         }
         : exercise,
       ),
@@ -220,6 +239,35 @@ export class Home implements OnInit {
     );
   }
 
+  updateRepetitionTracking(exerciseId: number, tracksRepetitions: boolean) {
+    this.activeExercises.update((exercises) =>
+      exercises.map((exercise) => exercise.id === exerciseId
+        ? { ...exercise, tracksRepetitions }
+        : exercise),
+    );
+  }
+
+  updateMeasurementTracking(
+    exerciseId: number,
+    measurement: ExerciseMeasurement,
+    isTracked: boolean,
+  ) {
+    const exercise = this.activeExercises().find((candidate) => candidate.id === exerciseId);
+    if (!exercise) return;
+    this.activeExercises.update((exercises) =>
+      exercises.map((candidate) => candidate.id === exerciseId
+        ? {
+          ...candidate,
+          trackedMeasurements: updateExerciseMeasurementTracking(
+            exercise,
+            measurement,
+            isTracked,
+          ),
+        }
+        : candidate),
+    );
+  }
+
   updateSetRepetitions(exerciseId: number, setIndex: number, repetitions: string) {
     const repetitionCount = Number(repetitions);
     this.activeExercises.update((exercises) =>
@@ -232,14 +280,19 @@ export class Home implements OnInit {
     );
   }
 
-  updateSetAmount(exerciseId: number, setIndex: number, amount: string) {
-    const amountValue = Number(amount);
+  updateSetMeasurement(
+    exerciseId: number,
+    measurement: ExerciseMeasurement,
+    setIndex: number,
+    amount: string,
+  ) {
     this.activeExercises.update((exercises) =>
       exercises.map((exercise) => {
         if (exercise.id !== exerciseId) return exercise;
-        const updatedAmounts = [...exercise.amounts];
-        updatedAmounts[setIndex] = Number.isFinite(amountValue) && amountValue >= 0 ? amountValue : 0;
-        return { ...exercise, amounts: updatedAmounts };
+        return {
+          ...exercise,
+          ...updateExerciseMeasurement(exercise, measurement, setIndex, amount),
+        };
       }),
     );
   }
@@ -551,10 +604,48 @@ export class Home implements OnInit {
           : exercise.type === 'bodyweight'
             ? 'bodyweight'
             : 'weight';
+        const sets = Number.isInteger(exercise.sets) && exercise.sets > 0 ? exercise.sets : 3;
+        const amounts = Array.from(
+          { length: sets },
+          (_, index) => type !== 'bodyweight'
+            && Number.isFinite(exercise.amounts?.[index])
+            && (exercise.amounts?.[index] ?? 0) >= 0
+            ? exercise.amounts[index]
+            : 0,
+        );
+        const trackedMeasurements = Array.isArray(exercise.trackedMeasurements)
+          ? exercise.trackedMeasurements.filter((value) =>
+            EXERCISE_MEASUREMENTS.some((measurement) => measurement.value === value),
+          )
+          : type === 'weight'
+            ? ['kg' as const]
+            : type === 'time'
+              ? ['min' as const]
+              : [];
+        const measurements = Object.fromEntries(EXERCISE_MEASUREMENTS.map(({ value }) => {
+          const storedValues = exercise.measurements?.[value];
+          const values = Array.isArray(storedValues)
+            ? storedValues.map((amount) =>
+              Number.isFinite(amount) && amount >= 0 ? amount : 0,
+            )
+            : value === 'kg' && type === 'weight'
+              ? amounts
+              : value === 'min' && type === 'time'
+                ? amounts
+                : [];
+          const lastValue = values[values.length - 1] ?? 0;
+          return [
+            value,
+            Array.from({ length: sets }, (_, index) => values[index] ?? lastValue),
+          ];
+        }));
         return {
           ...exercise,
           type,
-          sets: Number.isInteger(exercise.sets) && exercise.sets > 0 ? exercise.sets : 3,
+          tracksRepetitions: exercise.tracksRepetitions !== false,
+          trackedMeasurements,
+          measurements,
+          sets,
           repetitions: Array.isArray(exercise.repetitions) && exercise.repetitions.length
             ? exercise.repetitions.map((repetitions) => Number.isInteger(repetitions) && repetitions > 0 ? repetitions : 10)
             : [10, 10, 10],
@@ -565,14 +656,6 @@ export class Home implements OnInit {
         repetitions: Array.from(
           { length: exercise.sets },
           (_, index) => exercise.repetitions[index] ?? exercise.repetitions[exercise.repetitions.length - 1] ?? 10,
-        ),
-        amounts: Array.from(
-          { length: exercise.sets },
-          (_, index) => exercise.type !== 'bodyweight'
-            && Number.isFinite(exercise.amounts?.[index])
-            && (exercise.amounts?.[index] ?? 0) >= 0
-            ? exercise.amounts[index]
-            : 0,
         ),
       }));
   }

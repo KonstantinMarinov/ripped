@@ -1,9 +1,17 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
+  EXERCISE_MEASUREMENTS,
+  ExerciseMeasurement,
   ExerciseTemplate,
   ExerciseType,
+  exerciseMeasurementValues,
+  exerciseTracksMeasurement,
+  formatExercisePrescription,
   NewExerciseTemplate,
+  resizeExerciseMeasurements,
+  updateExerciseMeasurement,
+  updateExerciseMeasurementTracking,
   WorkoutDatabaseService,
 } from './workout-database.service';
 
@@ -20,6 +28,9 @@ export class ManageExercises implements OnInit {
     name: '',
     sets: 1,
     repetitions: [10],
+    tracksRepetitions: true,
+    trackedMeasurements: ['kg'],
+    measurements: { kg: [0], 'km/h': [0], min: [0] },
     type: 'weight',
     amounts: [0],
   });
@@ -30,6 +41,7 @@ export class ManageExercises implements OnInit {
   readonly errorMessage = signal('');
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
+  readonly exerciseMeasurements = EXERCISE_MEASUREMENTS;
   readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
     { value: 'weight', label: 'Weight' },
     { value: 'time', label: 'Time' },
@@ -58,6 +70,9 @@ export class ManageExercises implements OnInit {
       name: '',
       sets: 1,
       repetitions: [10],
+      tracksRepetitions: true,
+      trackedMeasurements: ['kg'],
+      measurements: { kg: [0], 'km/h': [0], min: [0] },
       type: 'weight',
       amounts: [0],
     });
@@ -71,6 +86,11 @@ export class ManageExercises implements OnInit {
       name: template.name,
       sets: template.sets,
       repetitions: [...template.repetitions],
+      tracksRepetitions: template.tracksRepetitions !== false,
+      trackedMeasurements: EXERCISE_MEASUREMENTS
+        .filter(({ value }) => exerciseTracksMeasurement(template, value))
+        .map(({ value }) => value),
+      measurements: resizeExerciseMeasurements(template, template.sets),
       type: template.type,
       amounts: [...template.amounts],
     });
@@ -92,6 +112,25 @@ export class ManageExercises implements OnInit {
     this.exerciseDraft.update((exercise) => ({ ...exercise, type }));
   }
 
+  updateRepetitionTracking(tracksRepetitions: boolean) {
+    this.exerciseDraft.update((exercise) => ({ ...exercise, tracksRepetitions }));
+  }
+
+  updateMeasurementTracking(measurement: ExerciseMeasurement, isTracked: boolean) {
+    this.exerciseDraft.update((exercise) => ({
+      ...exercise,
+      trackedMeasurements: updateExerciseMeasurementTracking(exercise, measurement, isTracked),
+    }));
+  }
+
+  isMeasurementTracked(measurement: ExerciseMeasurement) {
+    return exerciseTracksMeasurement(this.exerciseDraft(), measurement);
+  }
+
+  measurementValue(measurement: ExerciseMeasurement, setIndex: number) {
+    return exerciseMeasurementValues(this.exerciseDraft(), measurement)[setIndex] ?? 0;
+  }
+
   updateExerciseSets(sets: string) {
     const setCount = Number(sets);
     this.exerciseDraft.update((exercise) => ({
@@ -99,6 +138,7 @@ export class ManageExercises implements OnInit {
       sets: setCount,
       repetitions: this.resizeRepetitions(exercise.repetitions, setCount),
       amounts: this.resizeAmounts(exercise.amounts, setCount),
+      measurements: resizeExerciseMeasurements(exercise, setCount),
     }));
   }
 
@@ -111,12 +151,12 @@ export class ManageExercises implements OnInit {
     });
   }
 
-  updateSetAmount(setIndex: number, amount: string) {
-    const amountValue = Number(amount);
+  updateSetMeasurement(measurement: ExerciseMeasurement, setIndex: number, amount: string) {
     this.exerciseDraft.update((exercise) => {
-      const updatedAmounts = [...exercise.amounts];
-      updatedAmounts[setIndex] = Number.isFinite(amountValue) && amountValue >= 0 ? amountValue : 0;
-      return { ...exercise, amounts: updatedAmounts };
+      return {
+        ...exercise,
+        ...updateExerciseMeasurement(exercise, measurement, setIndex, amount),
+      };
     });
   }
 
@@ -168,10 +208,7 @@ export class ManageExercises implements OnInit {
   }
 
   formatExerciseTemplate(template: ExerciseTemplate) {
-    const prescription = `${template.sets} sets: ${template.repetitions.join(' / ')} reps`;
-    if (template.type === 'bodyweight') return prescription;
-    const amountUnit = template.type === 'weight' ? 'kg' : 'min';
-    return `${prescription} · ${template.amounts.join(' / ')} ${amountUnit}`;
+    return formatExercisePrescription(template);
   }
 
   private resizeRepetitions(repetitions: number[], setCount: number): number[] {

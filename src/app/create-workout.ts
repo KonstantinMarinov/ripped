@@ -1,9 +1,17 @@
 import { Component, EventEmitter, OnInit, Output, computed, signal } from '@angular/core';
 import {
   DuplicateWorkoutNameError,
+  EXERCISE_MEASUREMENTS,
+  ExerciseMeasurement,
   ExerciseTemplate,
   ExerciseType,
+  exerciseMeasurementValues,
+  exerciseTracksMeasurement,
+  formatExercisePrescription,
   NewExerciseTemplate,
+  resizeExerciseMeasurements,
+  updateExerciseMeasurement,
+  updateExerciseMeasurementTracking,
   WorkoutDatabaseService,
   WorkoutExercise,
 } from './workout-database.service';
@@ -30,6 +38,7 @@ export class CreateWorkout implements OnInit {
   readonly isChoosingExercise = signal(false);
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
+  readonly exerciseMeasurements = EXERCISE_MEASUREMENTS;
   readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
     { value: 'weight', label: 'Weight' },
     { value: 'time', label: 'Time' },
@@ -47,8 +56,24 @@ export class CreateWorkout implements OnInit {
     return this.exercises().filter((exercise) => exercise.type === type);
   }
 
+  isMeasurementTracked(exercise: WorkoutExercise, measurement: ExerciseMeasurement) {
+    return exerciseTracksMeasurement(exercise, measurement);
+  }
+
+  measurementValue(
+    exercise: WorkoutExercise,
+    measurement: ExerciseMeasurement,
+    setIndex: number,
+  ) {
+    return exerciseMeasurementValues(exercise, measurement)[setIndex] ?? 0;
+  }
+
   exercisePosition(exerciseId: number) {
     return this.exercises().findIndex((exercise) => exercise.id === exerciseId);
+  }
+
+  formatExercise(exercise: WorkoutExercise) {
+    return formatExercisePrescription(exercise);
   }
 
   constructor(private readonly workoutDatabase: WorkoutDatabaseService) {
@@ -82,6 +107,11 @@ export class CreateWorkout implements OnInit {
         name: template.name,
         sets: template.sets,
         repetitions: [...template.repetitions],
+        tracksRepetitions: template.tracksRepetitions !== false,
+        trackedMeasurements: EXERCISE_MEASUREMENTS
+          .filter(({ value }) => exerciseTracksMeasurement(template, value))
+          .map(({ value }) => value),
+        measurements: resizeExerciseMeasurements(template, template.sets),
         type: template.type,
         amounts: [...template.amounts],
       },
@@ -111,6 +141,7 @@ export class CreateWorkout implements OnInit {
           sets: setCount,
           repetitions: this.resizeRepetitions(exercise.repetitions, setCount),
           amounts: this.resizeAmounts(exercise.amounts, setCount),
+          measurements: resizeExerciseMeasurements(exercise, setCount),
         }
         : exercise,
       ),
@@ -119,6 +150,22 @@ export class CreateWorkout implements OnInit {
 
   updateExerciseType(exerciseId: number, type: ExerciseType) {
     this.updateExercise(exerciseId, { type });
+  }
+
+  updateRepetitionTracking(exerciseId: number, tracksRepetitions: boolean) {
+    this.updateExercise(exerciseId, { tracksRepetitions });
+  }
+
+  updateMeasurementTracking(
+    exerciseId: number,
+    measurement: ExerciseMeasurement,
+    isTracked: boolean,
+  ) {
+    const exercise = this.exercises().find((candidate) => candidate.id === exerciseId);
+    if (!exercise) return;
+    this.updateExercise(exerciseId, {
+      trackedMeasurements: updateExerciseMeasurementTracking(exercise, measurement, isTracked),
+    });
   }
 
   updateSetRepetitions(exerciseId: number, setIndex: number, repetitions: string) {
@@ -133,14 +180,19 @@ export class CreateWorkout implements OnInit {
     );
   }
 
-  updateSetAmount(exerciseId: number, setIndex: number, amount: string) {
-    const amountValue = Number(amount);
+  updateSetMeasurement(
+    exerciseId: number,
+    measurement: ExerciseMeasurement,
+    setIndex: number,
+    amount: string,
+  ) {
     this.exercises.update((existingExercises) =>
       existingExercises.map((exercise) => {
         if (exercise.id !== exerciseId) return exercise;
-        const updatedAmounts = [...exercise.amounts];
-        updatedAmounts[setIndex] = Number.isFinite(amountValue) && amountValue >= 0 ? amountValue : 0;
-        return { ...exercise, amounts: updatedAmounts };
+        return {
+          ...exercise,
+          ...updateExerciseMeasurement(exercise, measurement, setIndex, amount),
+        };
       }),
     );
   }
@@ -169,6 +221,11 @@ export class CreateWorkout implements OnInit {
       name: exercise.name.trim(),
       sets: exercise.sets,
       repetitions: [...exercise.repetitions],
+      tracksRepetitions: exercise.tracksRepetitions !== false,
+      trackedMeasurements: EXERCISE_MEASUREMENTS
+        .filter(({ value }) => exerciseTracksMeasurement(exercise, value))
+        .map(({ value }) => value),
+      measurements: resizeExerciseMeasurements(exercise, exercise.sets),
       type: exercise.type,
       amounts: exercise.type === 'bodyweight'
         ? Array.from({ length: exercise.sets }, () => 0)
@@ -274,6 +331,14 @@ export class CreateWorkout implements OnInit {
     return template.name !== changes.name
       || template.sets !== changes.sets
       || template.type !== changes.type
+      || (template.tracksRepetitions !== false) !== (changes.tracksRepetitions !== false)
+      || EXERCISE_MEASUREMENTS.some(({ value }) =>
+        exerciseTracksMeasurement(template, value) !== exerciseTracksMeasurement(changes, value)
+        || !this.arraysEqual(
+          exerciseMeasurementValues(template, value),
+          exerciseMeasurementValues(changes, value),
+        ),
+      )
       || !this.arraysEqual(template.repetitions, changes.repetitions)
       || !this.arraysEqual(template.amounts, changes.amounts);
   }

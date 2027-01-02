@@ -3,8 +3,16 @@ import { Router } from '@angular/router';
 import { CreateWorkout } from './create-workout';
 import {
   DuplicateWorkoutNameError,
+  EXERCISE_MEASUREMENTS,
+  ExerciseMeasurement,
   ExerciseType,
+  exerciseMeasurementValues,
+  exerciseTracksMeasurement,
+  formatExercisePrescription,
   NewWorkout,
+  resizeExerciseMeasurements,
+  updateExerciseMeasurement,
+  updateExerciseMeasurementTracking,
   WorkoutDatabaseService,
   WorkoutExercise,
 } from './workout-database.service';
@@ -25,6 +33,7 @@ export class ManageWorkouts implements OnInit {
   readonly isAddingWorkout = signal(false);
   readonly setOptions = Array.from({ length: 10 }, (_, index) => index + 1);
   readonly repetitionOptions = Array.from({ length: 30 }, (_, index) => index + 1);
+  readonly exerciseMeasurements = EXERCISE_MEASUREMENTS;
   readonly exerciseTypes: { value: ExerciseType; label: string }[] = [
     { value: 'weight', label: 'Weight' },
     { value: 'time', label: 'Time' },
@@ -34,6 +43,18 @@ export class ManageWorkouts implements OnInit {
   readonly deletingWorkoutId = signal<number | null>(null);
   readonly errorMessage = signal('');
   private nextExerciseId = 0;
+
+  isMeasurementTracked(exercise: WorkoutExercise, measurement: ExerciseMeasurement) {
+    return exerciseTracksMeasurement(exercise, measurement);
+  }
+
+  measurementValue(
+    exercise: WorkoutExercise,
+    measurement: ExerciseMeasurement,
+    setIndex: number,
+  ) {
+    return exerciseMeasurementValues(exercise, measurement)[setIndex] ?? 0;
+  }
 
   ngOnInit() {
     void this.workoutDatabase.loadWorkouts().catch(() => {
@@ -61,7 +82,13 @@ export class ManageWorkouts implements OnInit {
     if (!workout) return;
     this.editingWorkoutId.set(workoutId);
     this.editingName.set(workout.name);
-    this.editingExercises.set(workout.exercises.map((exercise) => ({ ...exercise })));
+    this.editingExercises.set(workout.exercises.map((exercise) => ({
+      ...exercise,
+      trackedMeasurements: EXERCISE_MEASUREMENTS
+        .filter(({ value }) => exerciseTracksMeasurement(exercise, value))
+        .map(({ value }) => value),
+      measurements: resizeExerciseMeasurements(exercise, exercise.sets),
+    })));
     this.errorMessage.set('');
   }
 
@@ -79,6 +106,9 @@ export class ManageWorkouts implements OnInit {
         name: `Exercise ${exerciseNumber}`,
         sets: 3,
         repetitions: [10, 10, 10],
+        tracksRepetitions: true,
+        trackedMeasurements: ['kg'],
+        measurements: { kg: [0, 0, 0], 'km/h': [0, 0, 0], min: [0, 0, 0] },
         type: 'weight',
         amounts: [0, 0, 0],
       },
@@ -100,6 +130,7 @@ export class ManageWorkouts implements OnInit {
           sets: setCount,
           repetitions: this.resizeRepetitions(exercise.repetitions, setCount),
           amounts: this.resizeAmounts(exercise.amounts, setCount),
+          measurements: resizeExerciseMeasurements(exercise, setCount),
         }
         : exercise,
       ),
@@ -108,6 +139,22 @@ export class ManageWorkouts implements OnInit {
 
   updateExerciseType(exerciseId: number, type: ExerciseType) {
     this.updateExercise(exerciseId, { type });
+  }
+
+  updateRepetitionTracking(exerciseId: number, tracksRepetitions: boolean) {
+    this.updateExercise(exerciseId, { tracksRepetitions });
+  }
+
+  updateMeasurementTracking(
+    exerciseId: number,
+    measurement: ExerciseMeasurement,
+    isTracked: boolean,
+  ) {
+    const exercise = this.editingExercises().find((candidate) => candidate.id === exerciseId);
+    if (!exercise) return;
+    this.updateExercise(exerciseId, {
+      trackedMeasurements: updateExerciseMeasurementTracking(exercise, measurement, isTracked),
+    });
   }
 
   updateSetRepetitions(exerciseId: number, setIndex: number, repetitions: string) {
@@ -122,16 +169,25 @@ export class ManageWorkouts implements OnInit {
     );
   }
 
-  updateSetAmount(exerciseId: number, setIndex: number, amount: string) {
-    const amountValue = Number(amount);
+  updateSetMeasurement(
+    exerciseId: number,
+    measurement: ExerciseMeasurement,
+    setIndex: number,
+    amount: string,
+  ) {
     this.editingExercises.update((exercises) =>
       exercises.map((exercise) => {
         if (exercise.id !== exerciseId) return exercise;
-        const updatedAmounts = [...exercise.amounts];
-        updatedAmounts[setIndex] = Number.isFinite(amountValue) && amountValue >= 0 ? amountValue : 0;
-        return { ...exercise, amounts: updatedAmounts };
+        return {
+          ...exercise,
+          ...updateExerciseMeasurement(exercise, measurement, setIndex, amount),
+        };
       }),
     );
+  }
+
+  formatExercise(exercise: WorkoutExercise) {
+    return formatExercisePrescription(exercise);
   }
 
   removeExercise(exerciseId: number) {

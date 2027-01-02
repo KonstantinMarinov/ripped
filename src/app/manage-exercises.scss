@@ -179,6 +179,30 @@ select {
   font-size: 0.6875rem;
 }
 
+.exercise-tracking-options {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-tight);
+}
+
+.exercise-tracking-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  width: max-content;
+  font-size: 0.6875rem;
+}
+
+.exercise-tracking-toggle input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-brand);
+  cursor: pointer;
+}
+
 .set-configuration {
   display: grid;
   gap: var(--space-tight);
@@ -186,13 +210,32 @@ select {
 
 .set-row {
   display: grid;
-  grid-template-columns: minmax(45px, 0.45fr) repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: var(--space-tight);
+  gap: var(--space-hairline);
 }
 
-.set-row.bodyweight-set-row {
-  grid-template-columns: minmax(45px, 0.45fr) minmax(0, 1fr);
+.set-row > .set-label {
+  width: 100%;
+  padding-bottom: var(--space-hairline);
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.set-inputs {
+  display: flex;
+  align-items: end;
+  gap: var(--space-hairline);
+  min-width: 0;
+}
+
+.set-inputs > .exercise-setting {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.set-inputs input,
+.set-inputs select {
+  min-width: 0;
+  padding-right: var(--space-hairline);
+  padding-left: var(--space-hairline);
 }
 
 .set-label {

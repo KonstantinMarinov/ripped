@@ -69,37 +69,80 @@
               }
             </select>
           </label>
+          <div class="exercise-tracking-options" role="group" aria-label="Exercise measurements">
+            <label class="exercise-tracking-toggle">
+              <input
+                type="checkbox"
+                aria-label="Track repetitions"
+                [checked]="exerciseDraft().tracksRepetitions !== false"
+                (change)="updateRepetitionTracking($any($event.target).checked)"
+              />
+              <span>reps</span>
+            </label>
+            @for (measurement of exerciseMeasurements; track measurement.value) {
+              <label class="exercise-tracking-toggle">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'Track ' + measurement.label"
+                  [checked]="isMeasurementTracked(measurement.value)"
+                  (change)="
+                    updateMeasurementTracking(
+                      measurement.value,
+                      $any($event.target).checked
+                    )
+                  "
+                />
+                <span>{{ measurement.label }}</span>
+              </label>
+            }
+          </div>
         </div>
 
         <div class="set-configuration" role="group" [attr.aria-label]="exerciseDraft().name + ' set defaults'">
           @for (repetitions of exerciseDraft().repetitions; track $index; let setIndex = $index) {
-            <div class="set-row" [class.bodyweight-set-row]="exerciseDraft().type === 'bodyweight'">
+            <div
+              class="set-row"
+            >
               <span class="set-label">Set {{ setIndex + 1 }}</span>
-              <label class="exercise-setting">
-                <span>Reps</span>
-                <select
-                  [value]="repetitions"
-                  [attr.aria-label]="'Set ' + (setIndex + 1) + ' repetitions'"
-                  (change)="updateSetRepetitions(setIndex, $any($event.target).value)"
-                >
-                  @for (repetitionOption of repetitionOptions; track repetitionOption) {
-                    <option [value]="repetitionOption" [selected]="repetitionOption === repetitions">{{ repetitionOption }}</option>
+              <div class="set-inputs">
+                @if (exerciseDraft().tracksRepetitions !== false) {
+                  <label class="exercise-setting">
+                    <span>Reps</span>
+                    <select
+                      [value]="repetitions"
+                      [attr.aria-label]="'Set ' + (setIndex + 1) + ' repetitions'"
+                      (change)="updateSetRepetitions(setIndex, $any($event.target).value)"
+                    >
+                      @for (repetitionOption of repetitionOptions; track repetitionOption) {
+                        <option [value]="repetitionOption" [selected]="repetitionOption === repetitions">{{ repetitionOption }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                @for (measurement of exerciseMeasurements; track measurement.value) {
+                  @if (isMeasurementTracked(measurement.value)) {
+                    <label class="exercise-setting">
+                      <span>{{ measurement.label }}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        [step]="measurement.step"
+                        [value]="measurementValue(measurement.value, setIndex)"
+                        [attr.aria-label]="
+                          'Set ' + (setIndex + 1) + ' ' + measurement.label
+                        "
+                        (input)="
+                          updateSetMeasurement(
+                            measurement.value,
+                            setIndex,
+                            $any($event.target).value
+                          )
+                        "
+                      />
+                    </label>
                   }
-                </select>
-              </label>
-              @if (exerciseDraft().type !== 'bodyweight') {
-                <label class="exercise-setting">
-                  <span>{{ exerciseDraft().type === 'weight' ? 'Kilograms' : 'Minutes' }}</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    [value]="exerciseDraft().amounts[setIndex]"
-                    [attr.aria-label]="'Set ' + (setIndex + 1) + ' ' + (exerciseDraft().type === 'weight' ? 'kilograms' : 'minutes')"
-                    (input)="updateSetAmount(setIndex, $any($event.target).value)"
-                  />
-                </label>
-              }
+                }
+              </div>
             </div>
           }
         </div>

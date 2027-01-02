@@ -6,6 +6,14 @@ interface ChangeLogRelease {
 
 export const CHANGE_LOG: ChangeLogRelease[] = [
   {
+    version: '1.3.3',
+    date: 'January 2, 2027',
+    changes: [
+      'Added configurable repetition, kg, km/h, and minute tracking with per-set inputs.',
+      'Improved set layouts with full-width labels and dividers.',
+    ],
+  },
+  {
     version: '1.3.2',
     date: 'January 1, 2027',
     changes: [

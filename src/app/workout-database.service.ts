@@ -3,21 +3,124 @@ import { DEFAULT_EXERCISE_TEMPLATES } from './default-exercise-templates.const';
 import { DEFAULT_WORKOUT } from './default-workout.const';
 
 export type ExerciseType = 'weight' | 'time' | 'bodyweight';
+export type ExerciseMeasurement = 'kg' | 'km/h' | 'min';
+
+export const EXERCISE_MEASUREMENTS: {
+  value: ExerciseMeasurement;
+  label: string;
+  step: string;
+}[] = [
+  { value: 'kg', label: 'kg', step: '0.5' },
+  { value: 'km/h', label: 'km/h', step: '0.1' },
+  { value: 'min', label: 'min', step: '0.5' },
+];
 
 export interface WorkoutExercise {
   id: number;
   name: string;
   sets: number;
   repetitions: number[];
+  tracksRepetitions?: boolean;
+  trackedMeasurements?: ExerciseMeasurement[];
+  measurements?: Partial<Record<ExerciseMeasurement, number[]>>;
   type: ExerciseType;
   amounts: number[];
 }
+
+export type ExerciseMeasurementSettings = Pick<
+  WorkoutExercise,
+  'sets' | 'type' | 'trackedMeasurements' | 'measurements' | 'amounts'
+>;
 
 export interface ExerciseTemplate extends WorkoutExercise {
   createdAt: string;
 }
 
 export type NewExerciseTemplate = Omit<ExerciseTemplate, 'id' | 'createdAt'>;
+
+export function exerciseTracksMeasurement(
+  exercise: ExerciseMeasurementSettings,
+  measurement: ExerciseMeasurement,
+): boolean {
+  if (exercise.trackedMeasurements) return exercise.trackedMeasurements.includes(measurement);
+  return measurement === 'kg'
+    ? exercise.type === 'weight'
+    : measurement === 'min' && exercise.type === 'time';
+}
+
+export function exerciseMeasurementValues(
+  exercise: ExerciseMeasurementSettings,
+  measurement: ExerciseMeasurement,
+): number[] {
+  const values = exercise.measurements?.[measurement];
+  if (Array.isArray(values)) return values;
+  if ((measurement === 'kg' && exercise.type === 'weight')
+    || (measurement === 'min' && exercise.type === 'time')) {
+    return exercise.amounts;
+  }
+  return Array.from({ length: exercise.sets }, () => 0);
+}
+
+export function resizeExerciseMeasurements(
+  exercise: ExerciseMeasurementSettings,
+  setCount: number,
+): Partial<Record<ExerciseMeasurement, number[]>> {
+  return Object.fromEntries(EXERCISE_MEASUREMENTS.map(({ value }) => {
+    const values = exerciseMeasurementValues(exercise, value);
+    const lastValue = values[values.length - 1] ?? 0;
+    return [value, Array.from({ length: setCount }, (_, index) => values[index] ?? lastValue)];
+  })) as Partial<Record<ExerciseMeasurement, number[]>>;
+}
+
+export function updateExerciseMeasurement(
+  exercise: ExerciseMeasurementSettings,
+  measurement: ExerciseMeasurement,
+  setIndex: number,
+  value: string,
+): Partial<WorkoutExercise> {
+  const updatedValues = [...exerciseMeasurementValues(exercise, measurement)];
+  const amount = Number(value);
+  updatedValues[setIndex] = Number.isFinite(amount) && amount >= 0 ? amount : 0;
+  const measurements = {
+    ...resizeExerciseMeasurements(exercise, exercise.sets),
+    [measurement]: updatedValues,
+  };
+  const legacyAmountMatches = (measurement === 'kg' && exercise.type === 'weight')
+    || (measurement === 'min' && exercise.type === 'time');
+  return {
+    measurements,
+    ...(legacyAmountMatches ? { amounts: [...updatedValues] } : {}),
+  };
+}
+
+export function updateExerciseMeasurementTracking(
+  exercise: ExerciseMeasurementSettings,
+  measurement: ExerciseMeasurement,
+  isTracked: boolean,
+): ExerciseMeasurement[] {
+  const trackedMeasurements = exercise.trackedMeasurements
+    ? [...exercise.trackedMeasurements]
+    : EXERCISE_MEASUREMENTS
+      .filter(({ value }) => exerciseTracksMeasurement(exercise, value))
+      .map(({ value }) => value);
+  const selectedMeasurements = new Set(isTracked
+    ? [...trackedMeasurements, measurement]
+    : trackedMeasurements.filter((value) => value !== measurement));
+  return EXERCISE_MEASUREMENTS
+    .filter(({ value }) => selectedMeasurements.has(value))
+    .map(({ value }) => value);
+}
+
+export function formatExercisePrescription(exercise: WorkoutExercise): string {
+  const repetitionPrescription = exercise.tracksRepetitions === false
+    ? ''
+    : `: ${exercise.repetitions.join(' / ')} reps`;
+  const measurementPrescription = EXERCISE_MEASUREMENTS
+    .filter(({ value }) => exerciseTracksMeasurement(exercise, value))
+    .map(({ value }) => ` · ${exerciseMeasurementValues(exercise, value).join(' / ')} ${value}`)
+    .join('');
+  return `${exercise.sets} sets${repetitionPrescription}${measurementPrescription}`;
+}
 
 export interface WorkoutRecord {
   id: number;
@@ -383,6 +486,9 @@ export class WorkoutDatabaseService {
         sets?: unknown;
         repetitions?: unknown;
         reps?: unknown;
+        tracksRepetitions?: unknown;
+        trackedMeasurements?: unknown;
+        measurements?: unknown;
         type?: unknown;
         amounts?: unknown;
       };
@@ -403,6 +509,35 @@ export class WorkoutDatabaseService {
       const storedAmounts = Array.isArray(storedExercise.amounts)
         ? storedExercise.amounts.map((value) => this.normalizeNonNegativeNumber(value, 0))
         : [];
+      const measurementObject = storedExercise.measurements
+        && typeof storedExercise.measurements === 'object'
+        ? storedExercise.measurements as Partial<Record<ExerciseMeasurement, unknown>>
+        : {};
+      const trackedMeasurements = Array.isArray(storedExercise.trackedMeasurements)
+        ? storedExercise.trackedMeasurements.filter(
+          (value): value is ExerciseMeasurement => EXERCISE_MEASUREMENTS
+            .some((measurement) => measurement.value === value),
+        )
+        : type === 'weight'
+          ? ['kg' as const]
+          : type === 'time'
+            ? ['min' as const]
+            : [];
+      const measurements = Object.fromEntries(EXERCISE_MEASUREMENTS.map(({ value }) => {
+        const storedValues = measurementObject[value];
+        const values = Array.isArray(storedValues)
+          ? storedValues.map((amount) => this.normalizeNonNegativeNumber(amount, 0))
+          : value === 'kg' && type === 'weight'
+            ? storedAmounts
+            : value === 'min' && type === 'time'
+              ? storedAmounts
+              : [];
+        const lastValue = values[values.length - 1] ?? 0;
+        return [
+          value,
+          Array.from({ length: sets }, (_, index) => values[index] ?? lastValue),
+        ];
+      })) as Partial<Record<ExerciseMeasurement, number[]>>;
 
       return {
         ...exercise,
@@ -411,6 +546,9 @@ export class WorkoutDatabaseService {
           { length: sets },
           (_, index) => repetitions[index] ?? lastRepetition,
         ),
+        tracksRepetitions: storedExercise.tracksRepetitions !== false,
+        trackedMeasurements,
+        measurements,
         type,
         amounts: Array.from(
           { length: sets },

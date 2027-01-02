@@ -98,17 +98,32 @@
 
 .active-set-row {
   display: grid;
-  grid-template-columns: minmax(45px, 0.45fr) repeat(2, minmax(0, 1fr)) auto;
-  align-items: end;
   gap: var(--space-hairline);
 }
 
-.active-set-row.bodyweight-set-row {
-  grid-template-columns: minmax(45px, 0.45fr) minmax(0, 1fr) auto;
+.active-set-row > .set-label {
+  width: 100%;
+  padding-bottom: var(--space-hairline);
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.active-set-inputs {
+  display: flex;
+  align-items: end;
+  gap: var(--space-hairline);
+  min-width: 0;
+}
+
+.active-set-inputs > label {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.active-set-inputs > .complete-set {
+  flex: 0 0 auto;
 }
 
 .active-set-row .set-label {
-  padding-bottom: var(--space-hairline);
   color: var(--color-text-muted);
   font-size: 0.625rem;
   font-weight: 700;
@@ -120,6 +135,29 @@
   color: var(--color-text-muted);
   font-size: 0.625rem;
   font-weight: 700;
+}
+
+.active-tracking-options {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-tight);
+}
+
+.active-exercise-settings .reps-tracking-toggle {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: var(--space-hairline);
+}
+
+.active-exercise-settings .reps-tracking-toggle input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-brand);
+  cursor: pointer;
 }
 
 .active-exercise-settings select,

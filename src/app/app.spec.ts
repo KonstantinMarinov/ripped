@@ -494,8 +494,7 @@ describe('App', () => {
 
     const nameInput = compiled.querySelector<HTMLInputElement>('.exercise-form input[type="text"]');
     const typeSelect = compiled.querySelector<HTMLSelectElement>('.exercise-form select');
-    const amountInput = compiled.querySelector<HTMLInputElement>('.exercise-form input[type="number"]');
-    if (!nameInput || !typeSelect || !amountInput) {
+    if (!nameInput || !typeSelect) {
       throw new Error('Exercise form fields were not rendered.');
     }
 
@@ -503,11 +502,37 @@ describe('App', () => {
     nameInput.dispatchEvent(new Event('input'));
     typeSelect.value = 'time';
     typeSelect.dispatchEvent(new Event('change'));
-    amountInput.value = '1.5';
-    amountInput.dispatchEvent(new Event('input'));
+
+    const kilogramsCheckbox = queryElement<HTMLInputElement>(
+      fixture,
+      '.exercise-form input[aria-label="Track kg"]',
+    );
+    kilogramsCheckbox.checked = false;
+    kilogramsCheckbox.dispatchEvent(new Event('change'));
+    const speedCheckbox = queryElement<HTMLInputElement>(
+      fixture,
+      '.exercise-form input[aria-label="Track km/h"]',
+    );
+    speedCheckbox.checked = true;
+    speedCheckbox.dispatchEvent(new Event('change'));
+    const minutesCheckbox = queryElement<HTMLInputElement>(
+      fixture,
+      '.exercise-form input[aria-label="Track min"]',
+    );
+    minutesCheckbox.checked = true;
+    minutesCheckbox.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(compiled.querySelector('.exercise-form')?.textContent).toContain('Minutes');
+    const speedInput = queryElement<HTMLInputElement>(fixture, '[aria-label="Set 1 km/h"]');
+    speedInput.value = '8.2';
+    speedInput.dispatchEvent(new Event('input'));
+    const minutesInput = queryElement<HTMLInputElement>(fixture, '[aria-label="Set 1 min"]');
+    minutesInput.value = '1.5';
+    minutesInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.exercise-form')?.textContent).toContain('km/h');
+    expect(compiled.querySelector('.exercise-form')?.textContent).toContain('min');
 
     compiled.querySelector<HTMLButtonElement>('.save-button')?.click();
     await fixture.whenStable();
@@ -518,6 +543,9 @@ describe('App', () => {
     expect(exerciseTemplate.type).toBe('time');
     expect(exerciseTemplate.sets).toBe(1);
     expect(exerciseTemplate.repetitions).toEqual([10]);
+    expect(exerciseTemplate.trackedMeasurements).toEqual(['km/h', 'min']);
+    expect(exerciseTemplate.measurements?.['km/h']).toEqual([8.2]);
+    expect(exerciseTemplate.measurements?.min).toEqual([1.5]);
     expect(exerciseTemplate.amounts[0]).toBe(1.5);
     expect(compiled.querySelector('.exercise-template-card h3')?.textContent?.trim()).toBe('Plank');
   });
@@ -544,6 +572,12 @@ describe('App', () => {
     expect([...typeSelect.options].map((option) => option.textContent?.trim())).toContain('Bodyweight');
     typeSelect.value = 'bodyweight';
     typeSelect.dispatchEvent(new Event('change'));
+    const kilogramsCheckbox = queryElement<HTMLInputElement>(
+      fixture,
+      '.exercise-form input[aria-label="Track kg"]',
+    );
+    kilogramsCheckbox.checked = false;
+    kilogramsCheckbox.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(compiled.querySelector('.exercise-form input[type="number"]')).toBeNull();
 
@@ -555,6 +589,97 @@ describe('App', () => {
     expect(exerciseTemplate.type).toBe('bodyweight');
     expect(exerciseTemplate.amounts).toEqual([0]);
     expect(compiled.querySelector('.exercise-type-panel summary')?.textContent?.trim()).toBe('Bodyweight');
+  });
+
+  it('saves exercise templates without repetition tracking', async () => {
+    const fixture = TestBed.createComponent(App);
+    const compiled = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/manage-exercises');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.add-exercise').click();
+    fixture.detectChanges();
+
+    const nameInput = queryElement<HTMLInputElement>(fixture, '.exercise-form input[type="text"]');
+    nameInput.value = 'Easy Run';
+    nameInput.dispatchEvent(new Event('input'));
+    const repetitionCheckbox = queryElement<HTMLInputElement>(
+      fixture,
+      '.exercise-form input[aria-label="Track repetitions"]',
+    );
+    expect(repetitionCheckbox.checked).toBe(true);
+    repetitionCheckbox.checked = false;
+    repetitionCheckbox.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.exercise-form [aria-label="Set 1 repetitions"]')).toBeNull();
+    queryElement<HTMLButtonElement>(fixture, '.exercise-form .save-button').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const template = TestBed.inject(WorkoutDatabaseService).exerciseTemplates()[0];
+    expect(template.tracksRepetitions).toBe(false);
+    expect(compiled.querySelector('.exercise-template-card p')?.textContent).not.toContain('reps');
+  });
+
+  it('keeps repetition tracking disabled through workout completion and history', async () => {
+    const workoutDatabase = TestBed.inject(WorkoutDatabaseService);
+    workoutDatabase.workouts.set([{
+      id: 8,
+      name: 'Easy Run',
+      exercises: [{
+        id: 81,
+        name: 'Treadmill',
+        sets: 1,
+        repetitions: [10],
+        tracksRepetitions: false,
+        type: 'time',
+        amounts: [15],
+      }],
+      createdAt: '2026-12-30T00:00:00.000Z',
+    }]);
+    const fixture = TestBed.createComponent(Home);
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.start-workout').click();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.workout-search-option').click();
+    fixture.detectChanges();
+
+    expect(
+      queryElement<HTMLInputElement>(fixture, '[aria-label="Track repetitions for Treadmill"]').checked,
+    ).toBe(false);
+    expect(fixture.nativeElement.querySelector('[aria-label="Treadmill set 1 repetitions"]'))
+      .toBeNull();
+    const speedCheckbox = queryElement<HTMLInputElement>(
+      fixture,
+      '[aria-label="Track km/h for Treadmill"]',
+    );
+    speedCheckbox.checked = true;
+    speedCheckbox.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const speedInput = queryElement<HTMLInputElement>(
+      fixture,
+      '[aria-label="Treadmill set 1 km/h"]',
+    );
+    speedInput.value = '8.2';
+    speedInput.dispatchEvent(new Event('input'));
+    queryElement<HTMLButtonElement>(fixture, '.complete-set').click();
+    fixture.detectChanges();
+    queryElement<HTMLButtonElement>(fixture, '.complete-workout').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(workoutDatabase.completedWorkouts()[0].exercises[0].tracksRepetitions).toBe(false);
+    expect(workoutDatabase.completedWorkouts()[0].exercises[0].trackedMeasurements)
+      .toEqual(['km/h', 'min']);
+    expect(workoutDatabase.completedWorkouts()[0].exercises[0].measurements?.['km/h'])
+      .toEqual([8.2]);
+    const prescription = queryElement<HTMLElement>(fixture, '.exercise-prescription').textContent;
+    expect(prescription).not.toContain('reps');
+    expect(prescription).toContain('8.2 km/h');
   });
 
   it('edits an exercise template with accessible Font Awesome actions', async () => {
@@ -736,6 +861,6 @@ describe('App', () => {
     fixture.detectChanges();
 
     expect(compiled.querySelector('[role="dialog"]')).toBeTruthy();
-    expect(compiled.querySelector('.change-log-release')?.textContent).toContain('v1.3.2');
+    expect(compiled.querySelector('.change-log-release')?.textContent).toContain('v1.3.3');
   });
 });
